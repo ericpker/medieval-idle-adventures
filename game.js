@@ -1,297 +1,217 @@
-document.addEventListener('DOMContentLoaded', () => {
-    // --- Game State ---
-    let gold = 10;
-    let totalGPS = 0;
-    const SAVE_KEY = 'medievalIdleSaveData';
-    let saveTimer = 0; // Timer for periodic auto-save
-    const SAVE_INTERVAL_SECONDS = 10; // Increased periodic interval slightly (e.g., 10s)
+import * as state from './state.js';
+import * as ui from './ui.js';
+import * as calculations from './calculations.js';
+import * as actions from './actions.js'; // Keep the import
+import * as saveLoad from './saveLoad.js';
 
-    // --- Debounce Save Logic ---
-    let purchaseSaveTimeout = null; // Stores the timeout ID for debouncing
-    const DEBOUNCE_SAVE_DELAY_MS = 2000; // Save 2 seconds after the last purchase
+// --- Main Game Loop ---
+function gameTick() {
+    const now = Date.now();
+    let requiresFullUpdate = false; // Flag to trigger full UI refresh only when necessary
 
-    const unitDefinitions = {
-        'thief': { name: 'Thief', baseCost: 10, gps: 0.5, description: 'Nimble fingers bring back small coin.' },
-        'soldier': { name: 'Soldier', baseCost: 50, gps: 3, description: 'Protects caravans, earning a steady wage.' },
-        'mage': { name: 'Mage', baseCost: 250, gps: 15, description: 'Conjures valuables from arcane quests.' }
-    };
+    // 1. Calculate and Add Passive Gold from Jobs
+    let goldFromJobs = calculations.calculateCurrentGPS();
+    state.setGold(state.gold + goldFromJobs);
 
-    let units = {};
+    // 2. Check for Finished Adventures
+    const completedAdventures = [];
+    const remainingAdventures = [];
+    state.activeAdventures.forEach(adv => {
+        if (now >= adv.departureTime + adv.duration) {
+            completedAdventures.push(adv);
+            requiresFullUpdate = true; // Need to update lists when an adventure completes
+        } else {
+            remainingAdventures.push(adv);
+        }
+    });
+    if (requiresFullUpdate) {
+        state.setActiveAdventures(remainingAdventures);
+    }
 
-    // --- DOM Elements ---
-    const goldCountEl = document.getElementById('gold-count');
-    const gpsCountEl = document.getElementById('gps-count');
-    const unitListEl = document.getElementById('unit-list');
-    const logMessagesEl = document.getElementById('log-messages');
+    // 3. Process Completed Adventures
+    if (completedAdventures.length > 0) {
+        let totalReward = 0;
+        completedAdventures.forEach(adv => {
+            state.setGold(state.gold + adv.reward); // Add reward
+            totalReward += adv.reward;
+            const unitSummary = Object.entries(adv.units)
+                                     .filter(([id, count]) => count > 0)
+                                     .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
+                                     .join(', ');
+            const advName = state.adventureDefinitions[adv.type]?.name || adv.type;
+             ui.addLogMessage(`Adventure "${advName}" completed! Units (${unitSummary || 'None'}) returned with ${adv.reward} gold.`);
+        });
+        saveLoad.triggerDebouncedSave();
+        // requiresFullUpdate is already true here
+    }
+
+    // 4. Periodic Auto-Save Logic
+    if (state.purchaseSaveTimeout === null) {
+        state.setSaveTimer(state.saveTimer + 1);
+    }
+    if (state.saveTimer >= state.SAVE_INTERVAL_SECONDS && state.purchaseSaveTimeout === null) {
+        saveLoad.saveGame(false);
+    }
+
+    // 5. Update the UI
+    if (requiresFullUpdate) {
+        // An adventure finished, unit counts/assignments might have changed
+        ui.updateUI(); // Run the full update
+        // No need to call attachDynamicListeners here, event delegation handles it
+    } else {
+        // Just update frequently changing parts
+        ui.updateResourceDisplay();
+        ui.updateActiveAdventures(); // Only update progress bars and time remaining
+    }
+}
+
+
+// --- Event Listener Setup ---
+function attachStaticListeners() {
     const saveButton = document.getElementById('save-button');
     const newGameButton = document.getElementById('new-game-button');
 
-    // --- Game Logic Functions ---
+    saveButton.addEventListener('click', () => {
+        clearTimeout(state.purchaseSaveTimeout);
+        state.setPurchaseSaveTimeout(null);
+        saveLoad.saveGame(true); // true for manual save
+    });
 
-    function calculateNextCost(unitId) { /* ... (no changes needed) ... */
-        const definition = unitDefinitions[unitId];
-        const unit = units[unitId];
-        if (!definition || !unit) return 0;
-        return Math.ceil(definition.baseCost * Math.pow(1.15, Math.max(0, unit.count)));
-    }
+    newGameButton.addEventListener('click', saveLoad.resetGame);
 
-    function calculateTotalGPS() { /* ... (no changes needed) ... */
-        totalGPS = Object.keys(units).reduce((sum, unitId) => {
-            const unit = units[unitId];
-            const definition = unitDefinitions[unitId];
-            return sum + (unit && definition ? (unit.count * definition.gps) : 0);
-        }, 0);
-    }
-
-    function addLogMessage(message) { /* ... (no changes needed) ... */
-        const logEntry = document.createElement('div');
-        logEntry.textContent = message;
-        logMessagesEl.insertBefore(logEntry, logMessagesEl.firstChild);
-        if (logMessagesEl.children.length > 15) {
-            logMessagesEl.removeChild(logMessagesEl.lastChild);
-        }
-    }
-
-    // --- NEW: Debounced Save Trigger ---
-    function triggerDebouncedSave() {
-        // Clear any existing timer to reset the delay
-        clearTimeout(purchaseSaveTimeout);
-        // Start a new timer
-        purchaseSaveTimeout = setTimeout(() => {
-            // console.log("Debounced save executing..."); // Optional debug log
-            saveGame(false); // Execute the actual save (as auto-save type)
-        }, DEBOUNCE_SAVE_DELAY_MS);
-    }
-
-    function recruitUnit(unitId) {
-        const unit = units[unitId];
-        const definition = unitDefinitions[unitId];
-        if (!unit || !definition) return;
-
-        if (gold >= unit.cost) {
-            gold -= unit.cost;
-            unit.count++;
-            unit.cost = calculateNextCost(unitId);
-            calculateTotalGPS();
-            addLogMessage(`Recruited a ${definition.name}!`);
-            updateUI();
-            // --- CHANGE HERE: Instead of saving immediately, trigger the debounced save ---
-            triggerDebouncedSave();
-            // --- END CHANGE ---
-        } else {
-            addLogMessage(`Not enough gold for a ${definition.name}.`);
-        }
-    }
-
-    // --- Save/Load/Reset Functions ---
-
-    function saveGame(isManual = false) {
-        const saveData = { /* ... (no changes needed) ... */
-            gold: gold,
-            units: {}
-        };
-        Object.keys(units).forEach(id => {
-            if (units[id]) {
-                saveData.units[id] = {
-                    count: units[id].count,
-                    cost: units[id].cost
-                };
-            } else {
-                 console.warn(`Attempted to save non-existent unit: ${id}`);
-            }
-        });
-
+    window.addEventListener('beforeunload', (event) => {
         try {
-            localStorage.setItem(SAVE_KEY, JSON.stringify(saveData));
-            if (isManual) {
-                addLogMessage(`Game Manually Saved.`);
-            }
-            // --- CHANGE HERE: Reset the periodic save timer whenever ANY save occurs ---
-            saveTimer = 0;
-            // If this save was triggered by the debounce timer, clear the timeout variable
-            if (!isManual && purchaseSaveTimeout) {
-                // We don't strictly need to clear it here as it has already fired,
-                // but good practice to nullify it after use.
-                // clearTimeout(purchaseSaveTimeout); // Timer already finished if we are here
-                purchaseSaveTimeout = null;
-            }
-            // --- END CHANGE ---
-        } catch (error) {
-            console.error("Error saving game:", error);
-            addLogMessage("Warning: Could not save game progress!");
+             saveLoad.saveGame(false); // Attempt synchronous save
+        } catch(e) { console.error("Error during beforeunload save attempt:", e); }
+    });
+
+    // Attach delegated listeners ONCE on initialization
+    attachDelegatedListeners();
+}
+
+// Attach listeners to parent elements using event delegation
+function attachDelegatedListeners() {
+    console.log("Attaching delegated listeners...");
+
+    // Recruitment Listener (on the container)
+    const recruitmentArea = document.querySelector('.recruitment-area');
+    if (recruitmentArea) {
+        // Check if listener already exists (simple flag approach)
+        if (!recruitmentArea.dataset.listenerAttached) {
+            recruitmentArea.addEventListener('click', handleRecruitClick);
+            recruitmentArea.dataset.listenerAttached = 'true';
         }
+    } else {
+        console.error("Recruitment area not found for listener.");
     }
 
-    function loadGame() { /* ... (no changes needed) ... */
-         try {
-            const savedDataString = localStorage.getItem(SAVE_KEY);
-            if (savedDataString) {
-                const loadedData = JSON.parse(savedDataString);
-                gold = loadedData.gold !== undefined ? loadedData.gold : 10;
-
-                units = {};
-                Object.keys(unitDefinitions).forEach(id => {
-                    const definition = unitDefinitions[id];
-                    const savedUnit = loadedData.units ? loadedData.units[id] : undefined;
-
-                    units[id] = {
-                        name: definition.name,
-                        gps: definition.gps,
-                        description: definition.description,
-                        count: savedUnit ? savedUnit.count : 0,
-                        cost: savedUnit ? savedUnit.cost : definition.baseCost
-                    };
-                     if (units[id].count > 0 && (!savedUnit || savedUnit.cost === undefined)) {
-                        units[id].cost = calculateNextCost(id);
-                    }
-                });
-
-                addLogMessage("Game progress loaded.");
-                return true;
-            }
-        } catch (error) {
-            console.error("Error loading game:", error);
-            addLogMessage("Warning: Could not load saved game, starting new.");
-            localStorage.removeItem(SAVE_KEY);
-        }
-        initializeDefaultUnits();
-        return false;
+    // Job Assignment Listeners (on the container)
+    const jobList = document.getElementById('job-list');
+     if (jobList) {
+         if (!jobList.dataset.listenerAttached) {
+             jobList.addEventListener('click', handleJobAssignClick);
+             jobList.dataset.listenerAttached = 'true';
+         }
+     } else {
+        console.error("Job list not found for listener.");
     }
 
-    function resetGame() { /* ... (no changes needed) ... */
-        if (window.confirm("Are you sure you want to start a new game? All progress will be lost!")) {
-            try {
-                localStorage.removeItem(SAVE_KEY);
-            } catch (error) {
-                console.error("Error clearing save data:", error);
-                addLogMessage("Warning: Could not clear previous save data.");
-            }
-            // Also clear any pending debounced save timer
-            clearTimeout(purchaseSaveTimeout);
-            purchaseSaveTimeout = null;
 
-            initializeDefaultUnits();
-            calculateTotalGPS();
-            saveTimer = 0;
+    // Start Adventure Listeners (on the container)
+    const availableAdventures = document.getElementById('available-adventures');
+     if (availableAdventures) {
+         if (!availableAdventures.dataset.listenerAttached) {
+            availableAdventures.addEventListener('click', handleStartAdventureClick);
+            availableAdventures.dataset.listenerAttached = 'true';
+         }
+     } else {
+        console.error("Available adventures area not found for listener.");
+    }
+}
 
-            addLogMessage("New game started. Previous save wiped.");
-            updateUI();
-        } else {
-            addLogMessage("New game cancelled.");
-        }
+// --- Event Handler Functions (for delegation) ---
+
+function handleRecruitClick(event) {
+     if (event.target.matches('.recruit-button')) {
+         const unitId = event.target.dataset.unitId;
+         // Call the ORIGINAL action function
+         actions.recruitUnit(unitId);
+         // THEN trigger UI update
+         ui.updateUI();
+         // No need to re-attach listeners with delegation
+     }
+}
+
+function handleJobAssignClick(event) {
+     if (event.target.matches('.assignment-controls button')) {
+         const { jobId, unitId, action } = event.target.dataset;
+         if (action === 'assign') {
+             // Call the ORIGINAL action function
+             actions.assignUnitToJob(unitId, jobId, 1);
+         } else if (action === 'unassign') {
+              // Call the ORIGINAL action function
+             actions.unassignUnitFromJob(unitId, jobId, 1);
+         }
+         // THEN trigger UI update
+         ui.updateUI();
+         // No need to re-attach listeners with delegation
+     }
+}
+
+function handleStartAdventureClick(event) {
+     if (event.target.matches('.start-adventure-button')) {
+          event.preventDefault(); // Prevent default button action
+          const adventureTypeId = event.target.dataset.adventureTypeId;
+          const adventureDiv = event.target.closest('.adventure-details');
+          const inputs = adventureDiv.querySelectorAll('.adventure-unit-select input[type="number"]');
+          const unitsToSend = {};
+          let totalUnitsSelected = 0;
+          inputs.forEach(input => {
+              const count = parseInt(input.value, 10);
+              if (!isNaN(count) && count > 0) {
+                  const maxAllowed = parseInt(input.getAttribute('max') || '0', 10);
+                  const finalCount = Math.min(count, maxAllowed);
+                  if (finalCount > 0) {
+                       unitsToSend[input.dataset.unitId] = finalCount;
+                       totalUnitsSelected += finalCount;
+                  }
+              }
+          });
+
+          if (totalUnitsSelected > 0) {
+               // Call the ORIGINAL action function
+              actions.startAdventure(adventureTypeId, unitsToSend);
+              // THEN trigger UI update
+              ui.updateUI();
+               // UI update will reset inputs now
+          } else {
+              ui.addLogMessage("Please select at least one unit to send.");
+          }
+     }
+}
+
+
+// --- Initialization ---
+function initGame() {
+    console.log("Initializing Medieval Idle Adventures...");
+    attachStaticListeners(); // Attaches static AND delegated listeners now
+
+    if (!saveLoad.loadGame()) {
+         ui.addLogMessage("Welcome! Starting a new adventure.");
     }
 
-    function initializeDefaultUnits() { /* ... (no changes needed) ... */
-        units = {};
-        Object.keys(unitDefinitions).forEach(id => {
-            const definition = unitDefinitions[id];
-            units[id] = {
-                name: definition.name,
-                gps: definition.gps,
-                description: definition.description,
-                count: 0,
-                cost: definition.baseCost
-            };
-        });
-        gold = 10;
-        totalGPS = 0;
-    }
+    // Initial Full Render
+    ui.updateUI();
 
-    // Main game loop
-    function gameTick() {
-        const goldEarnedThisTick = totalGPS;
-        gold += goldEarnedThisTick;
+    // Event listeners are attached ONCE via attachStaticListeners/attachDelegatedListeners
 
-        // --- Periodic Auto-Save Logic ---
-        // Only increment timer if no debounced save is currently pending
-        if (purchaseSaveTimeout === null) {
-             saveTimer++;
-        }
-        // Trigger periodic save if interval reached AND no debounced save is pending
-        if (saveTimer >= SAVE_INTERVAL_SECONDS && purchaseSaveTimeout === null) {
-            // console.log("Periodic save executing..."); // Optional debug log
-            saveGame(false); // saveGame now resets saveTimer internally
-        }
-        updateUI();
-    }
+    setInterval(gameTick, 1000); // Start the main game loop
+    ui.addLogMessage("Game initialized and running.");
+}
 
-    // --- UI Update Functions ---
-
-    function updateResourceDisplay() { /* ... (no changes needed) ... */
-        goldCountEl.textContent = Math.floor(gold).toLocaleString();
-        gpsCountEl.textContent = totalGPS.toFixed(1);
-    }
-
-    function updateUnitList() { /* ... (no changes needed) ... */
-        unitListEl.innerHTML = '';
-        Object.keys(units).forEach(unitId => {
-            const unit = units[unitId];
-            const unitEl = document.createElement('div');
-            unitEl.classList.add('unit');
-            unitEl.innerHTML = `
-                <div class="unit-info">
-                    <span class="unit-name">${unit.name}</span>
-                    <div class="unit-stats">
-                        <span>Count: <span class="unit-count">${unit.count}</span></span>
-                        <span>+${unit.gps.toFixed(1)} GPS each</span>
-                        <span>Cost: <span class="unit-cost">${unit.cost.toLocaleString()}</span> Gold</span>
-                    </div>
-                    <div style="font-size:0.8em; font-style:italic; color:#777;">${unit.description}</div>
-                </div>
-                <button class="recruit-button" data-unit-id="${unitId}">Recruit</button>
-            `;
-            const button = unitEl.querySelector('.recruit-button');
-            button.addEventListener('click', () => recruitUnit(unitId));
-            if (gold < unit.cost) {
-                button.disabled = true;
-            }
-            unitListEl.appendChild(unitEl);
-        });
-    }
-
-    function updateUI() { /* ... (no changes needed) ... */
-        updateResourceDisplay();
-        updateUnitList();
-    }
-
-    // --- Initialization ---
-    function initGame() {
-        // Attach button listeners
-        saveButton.addEventListener('click', () => {
-            clearTimeout(purchaseSaveTimeout);
-            purchaseSaveTimeout = null;
-            saveGame(true);
-        });
-        newGameButton.addEventListener('click', resetGame);
-
-        // --- ADD THIS ---
-        // Best-effort save on close
-        window.addEventListener('beforeunload', (event) => {
-            // Don't show the confirmation dialog
-            // We just want to try and save quickly.
-             console.log("beforeunload triggered - attempting final save..."); // Optional: for debugging
-            try {
-                 saveGame(false); // Try to save (log will be suppressed)
-            } catch(e) {
-                 console.error("Error during beforeunload save attempt:", e);
-            }
-            // To prevent the confirmation dialog, do not return anything or call preventDefault.
-            // If you *did* want the dialog (e.g., for a non-idle game with complex state):
-            // event.preventDefault(); // Standard way
-            // event.returnValue = ''; // Legacy way
-        });
-        // --- END ADD ---
+// REMOVE the wrapActionsWithUIUpdate function entirely
+// function wrapActionsWithUIUpdate() { /* ... REMOVED ... */ }
 
 
-        // Load game or set defaults
-        if (!loadGame()) {
-            addLogMessage("Welcome! Starting a new adventure.");
-        }
-        calculateTotalGPS();
-        updateUI();
-        setInterval(gameTick, 1000); // Start main loop
-    }
-
-    // Start the game
-    initGame();
-}); // End DOMContentLoaded listener
+// Start the game once the DOM is ready
+document.addEventListener('DOMContentLoaded', initGame);

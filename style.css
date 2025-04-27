@@ -1,11 +1,11 @@
 body {
-    font-family: 'Garamond', serif; /* More medieval feel */
-    background-color: #f0e8d8; /* Parchment color */
-    color: #3a2d1e; /* Dark brown text */
+    font-family: Georgia, Times, 'Times New Roman', serif; /* Use web-safe options */
+    background-color: #f0e8d8;
+    color: #3a2d1e;
     padding: 20px;
-    max-width: 600px;
+    max-width: 700px;
     margin: 20px auto;
-    border: 5px solid #8b4513; /* Wood-like border */
+    border: 5px solid #8b4513;
     box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
 }
 
@@ -17,9 +17,19 @@ h1, h2, h3 {
     margin-bottom: 15px;
 }
 
+h4 {
+     margin-top: 0;
+     margin-bottom: 8px;
+     color: #6b3e2e;
+}
+
+
 .resource-display,
 .recruitment-area,
-.log-area {
+.log-area,
+.controls-area,
+.assignment-area,
+.adventure-area {
     background-color: #fffaf0; /* Lighter parchment */
     border: 1px solid #c8a064; /* Lighter brown border */
     padding: 15px;
@@ -27,6 +37,40 @@ h1, h2, h3 {
     border-radius: 5px;
 }
 
+/* Controls */
+.controls-area {
+    text-align: center;
+    padding: 10px 15px;
+    margin-bottom: 10px; /* Reduce gap slightly */
+}
+
+.control-button {
+    padding: 8px 18px;
+    background-color: #6b8e23; /* Olive green */
+    color: #f0e8d8; /* Parchment text */
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1em;
+    margin: 0 10px;
+    transition: background-color 0.2s ease;
+}
+
+.control-button:hover {
+    background-color: #8fbc8f; /* Darker sea green on hover */
+}
+
+.control-button.warning {
+    background-color: #b22222; /* Firebrick red */
+}
+
+.control-button.warning:hover {
+    background-color: #dc143c; /* Crimson on hover */
+}
+
+
+/* Recruitment */
 .unit {
     display: flex;
     justify-content: space-between;
@@ -74,8 +118,9 @@ h1, h2, h3 {
     cursor: not-allowed;
 }
 
+/* Log */
 #log-messages {
-    max-height: 100px;
+    max-height: 150px; /* Slightly taller log */
     overflow-y: auto;
     font-size: 0.9em;
     border: 1px solid #e0d8c8;
@@ -91,47 +136,101 @@ h1, h2, h3 {
     border-bottom: none;
 }
 
-/* Simple span styling for counts */
-#gold-count, #gps-count, .unit-count, .unit-cost {
-    font-weight: bold;
-    color: #333;
+/* Assignments */
+.job-assignment {
+    border-bottom: 1px dashed #c8a064;
+    padding: 10px 0;
+}
+.job-assignment:last-child {
+    border-bottom: none;
 }
 
-.controls-area {
-    background-color: #fffaf0; /* Lighter parchment */
-    border: 1px solid #c8a064; /* Lighter brown border */
-    padding: 10px 15px;
-    margin-bottom: 20px;
-    border-radius: 5px;
-    text-align: center;
+.assignment-controls {
+    margin-bottom: 5px; /* Space between unit rows in a job */
 }
 
-.control-button {
-    padding: 8px 18px;
-    background-color: #6b8e23; /* Olive green */
-    color: #f0e8d8; /* Parchment text */
+.assignment-controls span {
+    display: inline-block;
+    min-width: 140px; /* Align unit names + count */
+    margin-right: 10px;
+}
+
+.assignment-controls button {
+    margin: 0 2px;
+    padding: 2px 6px;
+    font-size: 0.9em;
+    cursor: pointer;
+}
+
+/* Adventures */
+.adventure-details, .active-adventure-display {
+    border-bottom: 1px dashed #c8a064;
+    padding: 10px 0;
+}
+.adventure-details:last-child, .active-adventure-display:last-child {
+    border-bottom: none;
+}
+
+.adventure-unit-select p {
+     margin: 10px 0 5px 0;
+}
+
+.adventure-unit-select > div { /* Spacing for each unit input row */
+    margin-bottom: 4px;
+}
+
+.adventure-unit-select span {
+    display: inline-block;
+    min-width: 160px; /* Align unit names + idle count */
+    margin-right: 10px;
+}
+
+.adventure-unit-select input[type="number"] {
+     width: 50px;
+     padding: 3px;
+     border: 1px solid #c8a064;
+     background-color: #f8f4e8;
+     font-family: inherit;
+}
+
+.start-adventure-button {
+     padding: 8px 15px;
+    background-color: #4682b4; /* Steel blue */
+    color: #f0e8d8;
     border: none;
     border-radius: 3px;
     cursor: pointer;
     font-family: inherit;
-    font-size: 1em;
-    margin: 0 10px;
     transition: background-color 0.2s ease;
+    margin-top: 10px;
+}
+.start-adventure-button:hover:not(:disabled) {
+     background-color: #5a9bd8;
+}
+.start-adventure-button:disabled {
+    background-color: #a9a9a9;
+    cursor: not-allowed;
 }
 
-.control-button:hover {
-    background-color: #8fbc8f; /* Darker sea green on hover */
+.active-adventure-display .progress-bar {
+    background-color: #e0d8c8;
+    border-radius: 3px;
+    overflow: hidden;
+    height: 10px;
+    margin: 5px 0;
+    border: 1px solid #c8a064; /* Add a border */
+}
+.active-adventure-display .progress-bar-inner {
+    background-color: #8b4513; /* Wood color */
+    height: 100%;
+    width: 0%; /* Updated by JS */
+    transition: width 0.5s linear; /* Smooth updates */
+    border-radius: 2px; /* Match outer radius */
 }
 
-.control-button.warning {
-    background-color: #b22222; /* Firebrick red */
-}
 
-.control-button.warning:hover {
-    background-color: #dc143c; /* Crimson on hover */
-}
-
-/* Minor tweak to resource display if needed */
-.resource-display {
-    margin-bottom: 10px; /* Reduce gap slightly */
+/* Simple span styling for counts */
+#gold-count, #gps-count, .unit-count, .unit-cost {
+    font-weight: bold;
+    color: #333;
 }
