@@ -256,21 +256,42 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // --- Initialization ---
     function initGame() {
+        // Attach button listeners
         saveButton.addEventListener('click', () => {
-            // Manual save should also cancel any pending debounced save
             clearTimeout(purchaseSaveTimeout);
             purchaseSaveTimeout = null;
-            saveGame(true); // saveGame resets the periodic timer now
+            saveGame(true);
         });
         newGameButton.addEventListener('click', resetGame);
 
+        // --- ADD THIS ---
+        // Best-effort save on close
+        window.addEventListener('beforeunload', (event) => {
+            // Don't show the confirmation dialog
+            // We just want to try and save quickly.
+             console.log("beforeunload triggered - attempting final save..."); // Optional: for debugging
+            try {
+                 saveGame(false); // Try to save (log will be suppressed)
+            } catch(e) {
+                 console.error("Error during beforeunload save attempt:", e);
+            }
+            // To prevent the confirmation dialog, do not return anything or call preventDefault.
+            // If you *did* want the dialog (e.g., for a non-idle game with complex state):
+            // event.preventDefault(); // Standard way
+            // event.returnValue = ''; // Legacy way
+        });
+        // --- END ADD ---
+
+
+        // Load game or set defaults
         if (!loadGame()) {
             addLogMessage("Welcome! Starting a new adventure.");
         }
         calculateTotalGPS();
         updateUI();
-        setInterval(gameTick, 1000);
+        setInterval(gameTick, 1000); // Start main loop
     }
 
+    // Start the game
     initGame();
-});
+}); // End DOMContentLoaded listener
