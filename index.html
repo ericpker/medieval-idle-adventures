@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Medieval Idle Adventures</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+    <h1>Medieval Idle Adventures</h1>
+
+    <div class="resource-display">
+        <h2>Gold: <span id="gold-count">0</span></h2>
+        <h3>Gold Per Second: <span id="gps-count">0</span></h3>
+    </div>
+
+    <div class="recruitment-area">
+        <h2>Recruitment</h2>
+        <div id="unit-list">
+            <!-- Units will be populated here by JavaScript -->
+        </div>
+    </div>
+
+    <div class="log-area">
+        <h2>Log</h2>
+        <div id="log-messages">
+            <!-- Game messages can appear here -->
+            <div>Welcome, Adventurer! Recruit some heroes.</div>
+        </div>
+    </div>
+
+    <script src="game.js"></script>
+</body>
+</html>

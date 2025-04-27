@@ -1,0 +1,98 @@
+body {
+    font-family: 'Garamond', serif; /* More medieval feel */
+    background-color: #f0e8d8; /* Parchment color */
+    color: #3a2d1e; /* Dark brown text */
+    padding: 20px;
+    max-width: 600px;
+    margin: 20px auto;
+    border: 5px solid #8b4513; /* Wood-like border */
+    box-shadow: 5px 5px 15px rgba(0,0,0,0.3);
+}
+
+h1, h2, h3 {
+    text-align: center;
+    color: #6b3e2e; /* Darker brown for headers */
+    border-bottom: 2px solid #8b4513;
+    padding-bottom: 5px;
+    margin-bottom: 15px;
+}
+
+.resource-display,
+.recruitment-area,
+.log-area {
+    background-color: #fffaf0; /* Lighter parchment */
+    border: 1px solid #c8a064; /* Lighter brown border */
+    padding: 15px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+}
+
+.unit {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 10px 0;
+    border-bottom: 1px dashed #c8a064;
+}
+.unit:last-child {
+    border-bottom: none;
+}
+
+.unit-info {
+    flex-grow: 1;
+    margin-right: 10px;
+}
+
+.unit-name {
+    font-weight: bold;
+    font-size: 1.1em;
+}
+
+.unit-stats span {
+    margin-right: 15px;
+    font-size: 0.9em;
+    color: #5a4d3e;
+}
+
+.recruit-button {
+    padding: 8px 15px;
+    background-color: #8b4513; /* Wood color */
+    color: #f0e8d8; /* Parchment text */
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    transition: background-color 0.2s ease;
+}
+
+.recruit-button:hover:not(:disabled) {
+    background-color: #a0522d; /* Lighter wood on hover */
+}
+
+.recruit-button:disabled {
+    background-color: #a9a9a9; /* Greyed out */
+    cursor: not-allowed;
+}
+
+#log-messages {
+    max-height: 100px;
+    overflow-y: auto;
+    font-size: 0.9em;
+    border: 1px solid #e0d8c8;
+    padding: 5px;
+    background-color: #f8f4e8;
+}
+
+#log-messages div {
+    padding: 2px 0;
+    border-bottom: 1px dotted #e0d8c8;
+}
+#log-messages div:last-child {
+    border-bottom: none;
+}
+
+/* Simple span styling for counts */
+#gold-count, #gps-count, .unit-count, .unit-cost {
+    font-weight: bold;
+    color: #333;
+}
