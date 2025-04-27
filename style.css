@@ -96,3 +96,42 @@ h1, h2, h3 {
     font-weight: bold;
     color: #333;
 }
+
+.controls-area {
+    background-color: #fffaf0; /* Lighter parchment */
+    border: 1px solid #c8a064; /* Lighter brown border */
+    padding: 10px 15px;
+    margin-bottom: 20px;
+    border-radius: 5px;
+    text-align: center;
+}
+
+.control-button {
+    padding: 8px 18px;
+    background-color: #6b8e23; /* Olive green */
+    color: #f0e8d8; /* Parchment text */
+    border: none;
+    border-radius: 3px;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 1em;
+    margin: 0 10px;
+    transition: background-color 0.2s ease;
+}
+
+.control-button:hover {
+    background-color: #8fbc8f; /* Darker sea green on hover */
+}
+
+.control-button.warning {
+    background-color: #b22222; /* Firebrick red */
+}
+
+.control-button.warning:hover {
+    background-color: #dc143c; /* Crimson on hover */
+}
+
+/* Minor tweak to resource display if needed */
+.resource-display {
+    margin-bottom: 10px; /* Reduce gap slightly */
+}
