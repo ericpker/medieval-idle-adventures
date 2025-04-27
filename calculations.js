@@ -1,21 +1,29 @@
 import * as state from './state.js';
 
-// Calculate total cost for the next unit of a specific type
+/**
+ * Calculate total cost for the next unit of a specific type.
+ * @param {string} unitId - The ID of the unit type.
+ * @returns {number} - The calculated cost.
+ */
 export function calculateNextCost(unitId) {
     const definition = state.unitDefinitions[unitId];
     const unit = state.units[unitId];
-    if (!definition || !unit) return definition?.baseCost || 0; // Return base cost if unit doesn't exist yet
-    // Use Math.max(0, unit.count) in case count somehow becomes negative
+    if (!definition) return 0; // Should not happen if called correctly
+    if (!unit || unit.count === 0) return definition.baseCost; // Return base cost if none owned
+
+    // Cost increases by 15% per unit owned
     return Math.ceil(definition.baseCost * Math.pow(1.15, Math.max(0, unit.count)));
 }
 
-// Calculate units that are not assigned to Jobs or Adventures
+/**
+ * Calculate units that are not assigned to Jobs or Adventures.
+ * @returns {Object.<string, number>} - An object mapping unitId to idle count.
+ */
 export function getIdleUnits() {
     const idle = {};
     for (const unitId in state.units) {
         let total = state.units[unitId]?.count || 0;
         let assignedToJobs = 0;
-        // Sum assignments across all potential job types
         for (const jobId in state.assignments) {
             assignedToJobs += state.assignments[jobId]?.[unitId] || 0;
         }
@@ -23,15 +31,18 @@ export function getIdleUnits() {
         state.activeAdventures.forEach(adv => {
             assignedToAdventures += adv.units?.[unitId] || 0;
         });
-        idle[unitId] = Math.max(0, total - assignedToJobs - assignedToAdventures); // Ensure not negative
+        idle[unitId] = Math.max(0, total - assignedToJobs - assignedToAdventures);
     }
     return idle;
 }
 
-// Calculate the current Gold Per Second based *only* on units assigned to Jobs
+/**
+ * Calculate the current Gold Per Second based *only* on units assigned to Jobs.
+ * @returns {number} - The calculated GPS value.
+ */
 export function calculateCurrentGPS() {
     let currentGPS = 0;
-    // Example: Only using 'camp_tasks' for now
+    // Currently only 'camp_tasks' provides GPS
     const campTaskAssignments = state.assignments.camp_tasks || {};
     for (const unitId in campTaskAssignments) {
         const count = campTaskAssignments[unitId] || 0;
@@ -40,6 +51,5 @@ export function calculateCurrentGPS() {
             currentGPS += count * definition.gps;
         }
     }
-    // Add GPS from other job types here if they exist later
     return currentGPS;
 }

@@ -1,7 +1,5 @@
 import * as state from './state.js';
 import * as calculations from './calculations.js';
-// Note: We remove the direct import of actions here,
-// as listeners will be attached in game.js which imports actions.
 
 // --- DOM Elements ---
 const goldCountEl = document.getElementById('gold-count');
@@ -14,25 +12,26 @@ const logMessagesEl = document.getElementById('log-messages');
 
 // --- Individual UI Update Functions ---
 
+/** Updates the Gold and GPS display */
 export function updateResourceDisplay() {
     goldCountEl.textContent = Math.floor(state.gold).toLocaleString();
     const currentGPS = calculations.calculateCurrentGPS();
     gpsCountEl.textContent = currentGPS.toFixed(1);
 }
 
+/** Updates the list of recruitable units showing counts, cost, etc. */
 export function updateUnitList() {
-    const wasFocusedElement = document.activeElement; // Store focus
-    const focusId = wasFocusedElement?.id; // Store focus ID if exists
+    const wasFocusedElement = document.activeElement;
+    const focusId = wasFocusedElement?.id;
 
-    unitListEl.innerHTML = ''; // Clear existing list
-    const idleUnits = calculations.getIdleUnits(); // Get current idle count
+    unitListEl.innerHTML = '';
+    const idleUnits = calculations.getIdleUnits();
 
     for (const unitId in state.unitDefinitions) {
         const definition = state.unitDefinitions[unitId];
         const unitState = state.units[unitId] || { count: 0, cost: definition.baseCost };
         const unitEl = document.createElement('div');
         unitEl.classList.add('unit');
-        // Add unique IDs to buttons if needed for focus management
         const recruitButtonId = `recruit-${unitId}-button`;
         unitEl.innerHTML = `
             <div class="unit-info">
@@ -53,12 +52,13 @@ export function updateUnitList() {
         }
         unitListEl.appendChild(unitEl);
     }
-    // Try to restore focus if it was on a recreated element
+
     if (focusId && document.getElementById(focusId)) {
         document.getElementById(focusId)?.focus();
     }
 }
 
+/** Updates the display for job assignments (e.g., Camp Tasks). */
 export function updateJobList() {
     const wasFocusedElement = document.activeElement;
     const focusData = {
@@ -67,11 +67,10 @@ export function updateJobList() {
         action: wasFocusedElement?.dataset.action
     };
 
-
-    jobListEl.innerHTML = ''; // Clear previous
+    jobListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
 
-    const jobId = 'camp_tasks'; // Hardcoded for now
+    const jobId = 'camp_tasks'; // Only job currently
     const jobEl = document.createElement('div');
     jobEl.classList.add('job-assignment');
     jobEl.innerHTML = `<h4>Camp Tasks (Provides Passive GPS)</h4>`;
@@ -97,16 +96,13 @@ export function updateJobList() {
     }
     jobListEl.appendChild(jobEl);
 
-     // Try to restore focus
      if (focusData.action && focusData.jobId && focusData.unitId) {
          const buttonId = `${focusData.action}-${focusData.jobId}-${focusData.unitId}-button`;
          document.getElementById(buttonId)?.focus();
      }
 }
 
-
-// --- Adventure UI Updates (Split) ---
-
+/** Updates the list of available adventures and unit selection inputs. Recreates inputs. */
 export function updateAvailableAdventures() {
     const wasFocusedElement = document.activeElement;
     const focusData = {
@@ -114,23 +110,21 @@ export function updateAvailableAdventures() {
         unitId: wasFocusedElement?.dataset.unitId,
         isInput: wasFocusedElement?.tagName === 'INPUT'
     };
-    // Store input values to restore them
     const inputValues = {};
-    if (focusData.isInput) {
-        document.querySelectorAll('.adventure-unit-select input[type="number"]').forEach(input => {
-            inputValues[input.dataset.unitId] = input.value;
+    if (focusData.isInput || true) { // Always grab values before redraw
+        document.querySelectorAll('#available-adventures .adventure-unit-select input[type="number"]').forEach(input => {
+            inputValues[input.dataset.unitId + '_' + input.closest('.adventure-details')?.dataset.adventureTypeId] = input.value;
         });
     }
 
-
-    availableAdventuresEl.innerHTML = '<h3>Available</h3>'; // Clear previous available
+    availableAdventuresEl.innerHTML = '<h3>Available</h3>';
     const idleUnits = calculations.getIdleUnits();
 
     for (const advTypeId in state.adventureDefinitions) {
         const advDef = state.adventureDefinitions[advTypeId];
         const adventureEl = document.createElement('div');
         adventureEl.classList.add('adventure-details');
-        adventureEl.dataset.adventureTypeId = advTypeId; // Store type ID
+        adventureEl.dataset.adventureTypeId = advTypeId;
 
         adventureEl.innerHTML = `
             <h4>${advDef.name}</h4>
@@ -138,7 +132,6 @@ export function updateAvailableAdventures() {
             <p>Duration: ${advDef.duration / 1000} seconds</p>
             <div class="adventure-unit-select">
                <p><strong>Select Units to Send (Max Idle):</strong></p>
-                <!-- Unit selection populated below -->
             </div>
             <button class="start-adventure-button" data-adventure-type-id="${advTypeId}">Start Adventure</button>
         `;
@@ -155,11 +148,9 @@ export function updateAvailableAdventures() {
                 if(idleCount > 0) canSendAny = true;
                 const inputId = `adventure-${advTypeId}-${unitId}-input`;
 
-                // Restore value if possible
-                const previousValue = inputValues[unitId] !== undefined ? inputValues[unitId] : 0;
-                 // Ensure restored value doesn't exceed current idle count
+                const valueKey = unitId + '_' + advTypeId;
+                const previousValue = inputValues[valueKey] !== undefined ? inputValues[valueKey] : 0;
                 const valueToSet = Math.min(previousValue, idleCount);
-
 
                 const unitInputEl = document.createElement('div');
                 unitInputEl.innerHTML = `
@@ -180,17 +171,20 @@ export function updateAvailableAdventures() {
         availableAdventuresEl.appendChild(adventureEl);
     }
 
-    // Try to restore focus
     if (focusData.isInput && focusData.advType && focusData.unitId) {
         const inputId = `adventure-${focusData.advType}-${focusData.unitId}-input`;
-        document.getElementById(inputId)?.focus();
-         // Restore cursor position if possible (more complex, often omitted)
+        const focusedInput = document.getElementById(inputId);
+        focusedInput?.focus();
+        // Attempt to restore cursor position (simple approach)
+        if (focusedInput) {
+            try { focusedInput.selectionStart = focusedInput.selectionEnd = focusedInput.value.length; } catch(e) {}
+        }
     }
 }
 
+/** Updates the display of currently active adventures, including progress bars. Safe to call frequently. */
 export function updateActiveAdventures() {
-    // This function only updates the active list, safe to call often
-    activeAdventuresEl.innerHTML = '<h3>In Progress</h3>'; // Clear previous active
+    activeAdventuresEl.innerHTML = '<h3>In Progress</h3>';
     const now = Date.now();
 
     if (state.activeAdventures.length === 0) {
@@ -203,7 +197,7 @@ export function updateActiveAdventures() {
             const progressPercent = Math.min(100, (elapsedTime / adv.duration) * 100);
 
             const unitSummary = Object.entries(adv.units)
-                                     .filter(([id, count]) => count > 0) // Don't list units with 0 count
+                                     .filter(([id, count]) => count > 0)
                                      .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
                                      .join(', ');
 
@@ -212,7 +206,7 @@ export function updateActiveAdventures() {
             activeEl.innerHTML = `
                 <h4>${advDef?.name || adv.type}</h4>
                 <p>Units: ${unitSummary || 'None Sent'}</p>
-                <p>Reward: ${adv.reward} Gold</p>
+                <p>Reward: ${adv.reward.toLocaleString()} Gold</p>
                 <p>Time Remaining: ${Math.ceil(remainingTime / 1000)}s</p>
                 <div class="progress-bar">
                     <div class="progress-bar-inner" style="width: ${progressPercent}%"></div>
@@ -223,22 +217,21 @@ export function updateActiveAdventures() {
     }
 }
 
-// --- Utility ---
-
+/**
+ * Adds a message to the top of the game log.
+ * @param {string} message - The message to display.
+ */
 export function addLogMessage(message) {
     const logEntry = document.createElement('div');
-    logEntry.textContent = message;
+    logEntry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`; // Add timestamp to log
     logMessagesEl.insertBefore(logEntry, logMessagesEl.firstChild);
-    if (logMessagesEl.children.length > 20) {
+    if (logMessagesEl.children.length > 25) { // Keep slightly more log history
         logMessagesEl.removeChild(logMessagesEl.lastChild);
     }
 }
 
-// --- Main UI Update Function ---
-// This function is now called less frequently (e.g., after actions)
-// It ensures the entire UI reflects the latest state, but might recreate elements.
+/** Main UI Update Function - Call this when major state changes occur. */
 export function updateUI() {
-    console.log("Running Full UI Update"); // Add log to see when it runs
     updateResourceDisplay();
     updateUnitList();
     updateJobList();

@@ -1,10 +1,14 @@
 import * as state from './state.js';
 import * as calculations from './calculations.js';
-import { addLogMessage, updateUI } from './ui.js';
-import { triggerDebouncedSave } from './saveLoad.js'; // Import save trigger
+import { addLogMessage } from './ui.js'; // Only need logging here
+import { triggerDebouncedSave } from './saveLoad.js';
 
 // --- Player Actions ---
 
+/**
+ * Attempts to recruit a unit of the specified type.
+ * @param {string} unitId - The ID of the unit to recruit.
+ */
 export function recruitUnit(unitId) {
     const definition = state.unitDefinitions[unitId];
     if (!definition) {
@@ -12,26 +16,30 @@ export function recruitUnit(unitId) {
         return;
     }
 
-    // Ensure the unit exists in the state, initialize if not
     if (!state.units[unitId]) {
         state.units[unitId] = { count: 0, cost: definition.baseCost };
     }
     const unitState = state.units[unitId];
 
     if (state.gold >= unitState.cost) {
-        const costPaid = unitState.cost; // Store cost before recalculating
+        const costPaid = unitState.cost;
         state.setGold(state.gold - costPaid);
         unitState.count++;
-        unitState.cost = calculations.calculateNextCost(unitId); // Update cost for the next one
+        unitState.cost = calculations.calculateNextCost(unitId);
 
-        addLogMessage(`Recruited a ${definition.name} for ${costPaid} gold!`);
-        updateUI();
-        triggerDebouncedSave(); // Save after purchase
+        addLogMessage(`Recruited a ${definition.name} for ${costPaid.toLocaleString()} gold!`);
+        triggerDebouncedSave();
     } else {
-        addLogMessage(`Not enough gold for a ${definition.name}. Need ${unitState.cost}, have ${Math.floor(state.gold)}.`);
+        addLogMessage(`Not enough gold for a ${definition.name}. Need ${unitState.cost.toLocaleString()}, have ${Math.floor(state.gold).toLocaleString()}.`);
     }
 }
 
+/**
+ * Assigns a specified amount of an idle unit type to a job.
+ * @param {string} unitId - The ID of the unit type.
+ * @param {string} jobId - The ID of the job.
+ * @param {number} [amount=1] - The number of units to assign.
+ */
 export function assignUnitToJob(unitId, jobId, amount = 1) {
     const idleUnits = calculations.getIdleUnits();
     const definition = state.unitDefinitions[unitId];
@@ -39,33 +47,48 @@ export function assignUnitToJob(unitId, jobId, amount = 1) {
         addLogMessage(`Error: Invalid unit or job type for assignment.`);
         return;
     }
+    // Ensure amount is positive
+    amount = Math.max(1, amount);
+
     if (idleUnits[unitId] >= amount) {
         state.assignments[jobId][unitId] = (state.assignments[jobId][unitId] || 0) + amount;
         addLogMessage(`Assigned ${amount} ${definition.name}(s) to ${jobId.replace('_', ' ')}.`);
-        updateUI();
-        triggerDebouncedSave(); // Save after assignment change
+        triggerDebouncedSave();
     } else {
         addLogMessage(`Not enough idle ${definition.name}s to assign.`);
     }
 }
 
+/**
+ * Unassigns a specified amount of a unit type from a job, making them idle.
+ * @param {string} unitId - The ID of the unit type.
+ * @param {string} jobId - The ID of the job.
+ * @param {number} [amount=1] - The number of units to unassign.
+ */
 export function unassignUnitFromJob(unitId, jobId, amount = 1) {
     const definition = state.unitDefinitions[unitId];
      if (!definition || !state.assignments[jobId]) {
         addLogMessage(`Error: Invalid unit or job type for unassignment.`);
         return;
     }
+    // Ensure amount is positive
+    amount = Math.max(1, amount);
+
     const currentlyAssigned = state.assignments[jobId][unitId] || 0;
     if (currentlyAssigned >= amount) {
         state.assignments[jobId][unitId] -= amount;
         addLogMessage(`Unassigned ${amount} ${definition.name}(s) from ${jobId.replace('_', ' ')}.`);
-        updateUI();
-        triggerDebouncedSave(); // Save after assignment change
+        triggerDebouncedSave();
     } else {
         addLogMessage(`Cannot unassign ${amount} ${definition.name}(s): only ${currentlyAssigned} assigned to ${jobId.replace('_', ' ')}.`);
     }
 }
 
+/**
+ * Starts a new adventure with the specified units.
+ * @param {string} adventureTypeId - The ID of the adventure definition.
+ * @param {Object.<string, number>} unitsToSend - Object mapping unitId to the count being sent.
+ */
 export function startAdventure(adventureTypeId, unitsToSend) {
     const adventureDef = state.adventureDefinitions[adventureTypeId];
     if (!adventureDef) {
@@ -76,52 +99,46 @@ export function startAdventure(adventureTypeId, unitsToSend) {
     const idleUnits = calculations.getIdleUnits();
     let canStart = true;
     let totalUnitsGoing = 0;
-    const actualUnitsToSend = {}; // Track validated units going
+    const actualUnitsToSend = {};
 
-    // Validate sufficient idle units and build list
     for (const unitId in unitsToSend) {
         const countNeeded = unitsToSend[unitId];
         if (countNeeded > 0) {
              if (!state.units[unitId]) {
                  addLogMessage(`Error: Trying to send unknown unit type ${unitId}.`);
-                 canStart = false;
-                 break;
+                 canStart = false; break;
              }
-            if (idleUnits[unitId] < countNeeded) {
-                addLogMessage(`Not enough idle ${state.units[unitId].name}s. Needed: ${countNeeded}, Available: ${idleUnits[unitId]}.`);
-                canStart = false;
-                break; // Stop checking if one type fails
-            }
+             if (idleUnits[unitId] < countNeeded) {
+                 addLogMessage(`Not enough idle ${state.units[unitId].name}s. Need: ${countNeeded}, Have: ${idleUnits[unitId]}.`);
+                 canStart = false; break;
+             }
             actualUnitsToSend[unitId] = countNeeded;
             totalUnitsGoing += countNeeded;
         }
     }
 
-    // Check if at least one unit is being sent
-    if (totalUnitsGoing === 0) {
+    if (totalUnitsGoing === 0 && canStart) { // Check canStart in case loop broke early
         addLogMessage("You must select at least one unit to send on an adventure.");
         canStart = false;
     }
 
-    // Optional: Check specific adventure requirements (implement later)
-    // if (adventureDef.requirements) { ... }
+    // Add future requirement checks here if needed
 
     if (canStart) {
         const reward = adventureDef.calculateReward(actualUnitsToSend);
         const newAdventure = {
-            id: `adv_${Date.now()}_${Math.random().toString(16).slice(2)}`, // Unique ID
+            id: `adv_${Date.now()}_${Math.random().toString(16).slice(2)}`,
             type: adventureTypeId,
             units: actualUnitsToSend,
             departureTime: Date.now(),
             duration: adventureDef.duration,
             reward: reward
         };
-        state.activeAdventures.push(newAdventure); // Add to the state array directly
+        state.activeAdventures.push(newAdventure);
         const unitSummary = Object.entries(actualUnitsToSend)
                                      .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
                                      .join(', ');
-        addLogMessage(`Started "${adventureDef.name}"! Units (${unitSummary}) departed. Expecting ${reward} gold.`);
-        updateUI();
-        triggerDebouncedSave(); // Save after starting adventure
+        addLogMessage(`Started "${adventureDef.name}"! Units (${unitSummary}) departed. Expecting ${reward.toLocaleString()} gold.`);
+        triggerDebouncedSave();
     }
 }
