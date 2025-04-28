@@ -1,0 +1,49 @@
+# Medieval Idle Adventures (v0.5 - Vanilla JS)
+
+A simple web-based idle game built with HTML, CSS, and Vanilla JavaScript using ES Modules. Recruit units, assign them to tasks, or send them on adventures to earn gold.
+
+**Live Demo:** https://ericpker.github.io/medieval-idle-adventures/
+
+## How to Play
+
+*   **Goal:** Earn Gold by recruiting units and utilizing them effectively.
+*   **Recruitment:** Buy units (Thieves, Soldiers, Mages) using Gold. Each subsequent unit of the same type costs more.
+*   **Assignments:** Assign idle units to "Camp Tasks" to generate passive Gold Per Second (GPS).
+*   **Adventures:** Send idle units on timed adventures ("Minor Loot Run", "Guard Caravan"). Units are unavailable during the adventure but return with a lump-sum Gold reward upon completion.
+*   **Saving:** Progress is saved automatically to your browser's `localStorage` periodically, after actions, and when closing the tab (best effort). Manual Save/New Game buttons are available.
+*   **Offline Progress:** When you load the game, it calculates earnings from jobs and completed adventures that occurred while the game was closed (requires save format v3+, older saves load but skip this calculation until re-saved).
+
+## Technology Stack
+
+*   HTML5
+*   CSS3
+*   Vanilla JavaScript (ES6+ Modules)
+*   Browser `localStorage` API for persistence
+
+## Running Locally
+
+Because this project uses JavaScript ES Modules (`import`/`export`), you **cannot** simply open the `index.html` file directly in your browser using the `file:///` protocol.
+
+You must serve the files using a local web server:
+
+1.  Make sure you have Python 3 installed.
+2.  Open a terminal or command prompt in the project directory.
+3.  Run the command: `python -m http.server`
+4.  Open your browser and navigate to `http://localhost:8000`.
+
+## Future Plans
+
+This version serves as the baseline. The project is planned to be migrated to TypeScript, React, and Redux Toolkit for improved maintainability, testing, and UI development, followed by feature expansions (mobile support, inventory, quests, etc.).
+
+## License
+
+This project is licensed under the **Creative Commons Attribution-NonCommercial-ShareAlike 4.0 International License (CC BY-NC-SA 4.0)**. See the [LICENSE](LICENSE) file for the full legal text.
+
+You are free to:
+*   **Share** — copy and redistribute the material in any medium or format
+*   **Adapt** — remix, transform, and build upon the material
+
+Under the following terms:
+*   **Attribution** — You must give appropriate credit, provide a link to the license, and indicate if changes were made.
+*   **NonCommercial** — You may not use the material for commercial purposes.
+*   **ShareAlike** — If you remix, transform, or build upon the material, you must distribute your contributions under the same license as the original.

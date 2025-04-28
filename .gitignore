@@ -3,3 +3,8 @@
 
 # Windows
 Thumbs.db
+
+# Build output (For future reference, won't affect this Vanilla JS version)
+dist/
+build/
+node_modules/

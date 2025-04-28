@@ -234,3 +234,27 @@ h4 {
     font-weight: bold;
     color: #333;
 }
+
+footer {
+    text-align: center;
+    padding: 15px 0;
+    margin-top: 20px;
+    font-size: 0.8em;
+    color: #5a4d3e; /* Darker parchment text */
+    border-top: 1px solid #c8a064; /* Lighter brown border */
+}
+
+footer a {
+    color: #8b4513; /* Wood color links */
+    text-decoration: none;
+}
+
+footer a:hover {
+    text-decoration: underline;
+}
+
+footer img {
+    border: 0;
+    vertical-align: middle; /* Align icon nicely with text */
+    margin-bottom: 5px; /* Space below icon */
+}
