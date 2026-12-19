@@ -1,4 +1,4 @@
-name: Save and offline reward checks
+name: Medieval Idle Adventures checks
 on:
   push:
     branches: [main]
