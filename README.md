@@ -35,6 +35,17 @@ You must serve the files using a local web server:
 
 Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fixed clock and in-memory saves. They do not access your browser profile.
 
+## Browser checks
+
+[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock.
+
+To run the browser check locally from the repository root with Node 24 and Google Chrome installed, use the following commands.
+
+```sh
+npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.1
+node test/browser.mjs
+```
+
 ## Stability first
 
 Keep the existing game playable and preserve saves before expanding features or changing frameworks. Camp income follows elapsed time even when the browser delays timers.

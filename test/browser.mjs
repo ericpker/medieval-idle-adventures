@@ -1,0 +1,113 @@
+import assert from 'node:assert/strict';
+import { chromium } from 'playwright';
+import { createServer } from 'node:http';
+import { readFile, realpath } from 'node:fs/promises';
+import { join } from 'node:path';
+import { once } from 'node:events';
+
+const root = await realpath('.');
+let server;
+
+async function medievalServer() {
+    const files = new Map();
+    for (const name of ['index.html', 'style.css', 'game.js', 'state.js', 'actions.js',
+                        'calculations.js', 'saveLoad.js', 'ui.js']) {
+        const file = join(root, name);
+        assert.equal(await realpath(file), file, 'Unexpected symlink');
+        files.set('/' + name, await readFile(file));
+    }
+    server = createServer((req, res) => {
+        if (req.method !== 'GET' || !files.has(req.url)) return res.writeHead(404).end();
+        const mime = req.url.endsWith('.js') ? 'text/javascript'
+            : req.url.endsWith('.css') ? 'text/css' : 'text/html';
+        res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' }).end(files.get(req.url));
+    });
+    server.listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    return 'http://127.0.0.1:' + server.address().port + '/index.html';
+}
+
+async function check(page, url) {
+    const start = Date.UTC(2026, 0, 1);
+    const gold = async n => assert.equal(await page.textContent('#gold-count'), String(n));
+    async function returnAfter(seconds) {
+        await page.goto('about:blank');
+        await page.goto(url + '#' + seconds);
+    }
+    // Hold the one-second game loop so the test controls delayed and queued ticks.
+    await page.addInitScript(start => {
+        const now = start + Number(location.hash.slice(1)) * 1000;
+        Date.now = () => now;
+        const interval = window.setInterval.bind(window);
+        window.setInterval = (callback, delay, ...args) => {
+            if (delay !== 1000) return interval(callback, delay, ...args);
+            window.reviewTick = callback;
+            return 0;
+        };
+    }, start);
+    await page.goto(url);
+    await gold(10);
+    await page.click('#recruit-thief-button');
+    await page.click('#assign-camp_tasks-thief-button');
+    await page.click('#save-button');
+    await returnAfter(30);
+    await gold(15);
+    await page.click('#recruit-thief-button'); // second thief costs 12
+    await page.fill('#adventure-minor_loot_run-thief-input', '1');
+    await page.click('button[data-adventure-type-id="minor_loot_run"]');
+    assert.equal(await page.locator('.active-adventure-display').count(), 1);
+    await page.click('#save-button');
+    await returnAfter(90);
+    await gold(118); // 3 saved + 30 camp + 85 loot
+    assert.equal(await page.locator('.active-adventure-display').count(), 0);
+    await page.click('#save-button');
+    await page.reload();
+    await gold(118);
+
+    // The second thief is back. Two thieves make one full gold per second.
+    await page.click('#assign-camp_tasks-thief-button');
+    await page.click('#save-button');
+    await returnAfter(91);
+    await gold(119);
+    await page.evaluate(now => { Date.now = () => now; }, start + 151_000);
+    await page.evaluate(() => window.reviewTick());
+    await gold(179);
+    await page.evaluate(() => window.reviewTick());
+    await gold(179);
+
+    // Seed only after leaving the game so its unload save cannot replace the fixture.
+    await page.goto('about:blank');
+    await page.addInitScript(({ origin, start }) => {
+        if (location.origin !== origin) return;
+        localStorage.setItem('medievalIdleAdventureSaveData_v2', JSON.stringify({
+            version: 2, gold: 42, lastSaveTime: start,
+            units: { thief: { count: 2 } },
+            assignments: { camp_tasks: { thief: 2 } }
+        }));
+    }, { origin: new URL(url).origin, start });
+    await page.goto(url + '#151');
+    await gold(42);
+    assert.equal(await page.textContent('#gps-count'), '1.0');
+}
+
+let browser;
+try {
+    const url = await medievalServer();
+    browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
+    for (const [width, height] of [[390, 844], [1280, 900]]) {
+        const page = await browser.newPage({ viewport: { width, height } });
+        const errors = [];
+        page.on('pageerror', error => errors.push(error.message));
+        page.setDefaultTimeout(8000);
+        await page.route('**/*', route =>
+            new URL(route.request().url()).origin === new URL(url).origin
+                ? route.continue() : route.abort());
+        await check(page, url);
+        assert.deepEqual(errors, []);
+        await page.close();
+        console.log('PASS', width, height);
+    }
+} finally {
+    await browser?.close();
+    server?.close();
+}
