@@ -31,6 +31,10 @@ You must serve the files using a local web server:
 3.  Run the command: `python -m http.server`
 4.  Open your browser and navigate to `http://localhost:8000`.
 
+## Save and offline reward tests
+
+Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fixed clock and in-memory saves. They do not access your browser profile.
+
 ## Future Plans
 
 This version serves as the baseline. The project is planned to be migrated to TypeScript, React, and Redux Toolkit for improved maintainability, testing, and UI development, followed by feature expansions (mobile support, inventory, quests, etc.).

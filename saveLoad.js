@@ -97,7 +97,7 @@ export function loadGame() {
                 const currentTime = Date.now();
                 let timeElapsedMs = currentTime - lastSaveTime;
 
-                if (timeElapsedMs > 1000) {
+                if (timeElapsedMs > 0) {
                     const timeElapsedSeconds = timeElapsedMs / 1000;
                     const gpsAtSaveTime = calculateCurrentGPS();
                     offlineGoldEarned = gpsAtSaveTime * timeElapsedSeconds;
@@ -116,11 +116,13 @@ export function loadGame() {
 
                     currentGold += offlineGoldEarned + completedAdventureRewards;
 
-                    const offlineMinutes = Math.floor(timeElapsedMs / (60 * 1000));
-                    addLogMessage(`Welcome back! While away for ~${offlineMinutes} minutes:`);
-                    if (offlineGoldEarned > 0) addLogMessage(`- Earned ${Math.floor(offlineGoldEarned).toLocaleString()} gold from jobs.`);
-                    if (offlineAdventuresCompletedCount > 0) addLogMessage(`- Completed ${offlineAdventuresCompletedCount} adventure(s), earning ${completedAdventureRewards.toLocaleString()} gold.`);
-                    if(offlineGoldEarned <= 0 && offlineAdventuresCompletedCount === 0) addLogMessage(`- No significant progress was made.`);
+                    if (timeElapsedMs > 1000 || offlineAdventuresCompletedCount > 0) {
+                        const offlineMinutes = Math.floor(timeElapsedMs / (60 * 1000));
+                        addLogMessage(`Welcome back! While away for ~${offlineMinutes} minutes:`);
+                        if (offlineGoldEarned > 0) addLogMessage(`- Earned ${Math.floor(offlineGoldEarned).toLocaleString()} gold from jobs.`);
+                        if (offlineAdventuresCompletedCount > 0) addLogMessage(`- Completed ${offlineAdventuresCompletedCount} adventure(s), earning ${completedAdventureRewards.toLocaleString()} gold.`);
+                        if(offlineGoldEarned <= 0 && offlineAdventuresCompletedCount === 0) addLogMessage(`- No significant progress was made.`);
+                    }
                 }
             } // End offline calc block
 
