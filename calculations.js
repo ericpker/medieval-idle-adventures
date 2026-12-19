@@ -53,3 +53,17 @@ export function calculateCurrentGPS() {
     }
     return currentGPS;
 }
+
+let incomeThrough;
+
+export function resetIncomeClock(now = Date.now()) {
+    incomeThrough = now;
+}
+
+// Timers can be delayed or run back-to-back when a tab resumes.
+export function settleCampIncome(now = Date.now()) {
+    if (now > incomeThrough) {
+        state.setGold(state.gold + calculateCurrentGPS() * (now - incomeThrough) / 1000);
+        incomeThrough = now;
+    }
+}

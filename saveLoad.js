@@ -1,6 +1,6 @@
 import * as state from './state.js';
 import { addLogMessage, updateUI } from './ui.js';
-import { calculateCurrentGPS, calculateNextCost } from './calculations.js';
+import { calculateCurrentGPS, resetIncomeClock, settleCampIncome } from './calculations.js';
 
 /**
  * Triggers a debounced save operation.
@@ -17,13 +17,15 @@ export function triggerDebouncedSave() {
  * @param {boolean} [isManual=false] - True if triggered by the user clicking Save.
  */
 export function saveGame(isManual = false) {
+    const lastSaveTime = Date.now();
+    settleCampIncome(lastSaveTime);
     const saveData = {
         version: 3,
         gold: state.gold,
         units: state.units,
         assignments: state.assignments,
         activeAdventures: state.activeAdventures,
-        lastSaveTime: Date.now()
+        lastSaveTime
     };
     try {
         localStorage.setItem(state.SAVE_KEY, JSON.stringify(saveData));
@@ -89,12 +91,12 @@ export function loadGame() {
             }
             state.setAssignments(tempAssignments);
 
+            const currentTime = Date.now();
             // Calculate Offline Progress (if applicable)
             if (canCalculateOffline) {
                 let offlineGoldEarned = 0;
                 let offlineAdventuresCompletedCount = 0;
                 let completedAdventureRewards = 0;
-                const currentTime = Date.now();
                 let timeElapsedMs = currentTime - lastSaveTime;
 
                 if (timeElapsedMs > 0) {
@@ -127,6 +129,7 @@ export function loadGame() {
             } // End offline calc block
 
             // Set Final State
+            resetIncomeClock(currentTime);
             state.setGold(currentGold);
             state.setActiveAdventures(currentActiveAdventures);
             validateAssignments(); // Final validation
@@ -147,6 +150,7 @@ export function loadGame() {
  * Initializes the game state to default values.
  */
 export function initializeDefaultState() {
+    resetIncomeClock();
     state.setGold(10);
     const initialUnits = {};
     Object.keys(state.unitDefinitions).forEach(id => {

@@ -9,9 +9,7 @@ function gameTick() {
     const now = Date.now();
     let requiresFullUpdate = false;
 
-    // Calculate and Add Passive Gold from Jobs
-    let goldFromJobs = calculations.calculateCurrentGPS();
-    state.setGold(state.gold + goldFromJobs);
+    calculations.settleCampIncome(now);
 
     // Check for Finished Adventures
     const completedAdventures = [];

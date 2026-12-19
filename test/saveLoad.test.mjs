@@ -2,10 +2,16 @@ import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import * as state from '../state.js';
 
-// The loader writes log messages. Stub just that DOM surface and browser storage.
+// Render into throwaway elements and capture the real game loop without a browser.
+let init;
+const element = () => ({
+    dataset: {}, classList: { add() {} }, children: [],
+    insertBefore() {}, appendChild() {}, addEventListener() {}, querySelector: element,
+});
 globalThis.document = {
-    getElementById: () => ({ insertBefore() {}, children: [] }),
-    createElement: () => ({}),
+    addEventListener: (_, callback) => { init = callback; },
+    getElementById: element, createElement: element, querySelector: element,
+    querySelectorAll: () => [],
 };
 const { loadGame, saveGame } = await import('../saveLoad.js');
 const now = 1_000_000;
@@ -62,3 +68,39 @@ for (const elapsed of [10_000, 1_000, 500]) {
         assert.equal(state.gold, expected);
     });
 }
+
+test('delayed and queued ticks settle camp and completed adventures exactly once', async t => {
+    let tick;
+    globalThis.window = { addEventListener() {} };
+    t.mock.method(globalThis, 'setInterval', callback => { tick = callback; });
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    await import('../game.js');
+    seed(3, 1000);
+    init();
+    const initialGold = state.gold;
+
+    Date.now.mock.mockImplementation(() => now + 60_000);
+    tick();
+    assert.equal(state.activeAdventures.length, 0);
+    assert.equal(state.gold, initialGold + 30 + 85);
+    tick();
+    assert.equal(state.gold, initialGold + 30 + 85);
+
+    Date.now.mock.mockImplementation(() => now + 62_000);
+    saveGame();
+    loadGame();
+    tick();
+    assert.equal(state.gold, initialGold + 31 + 85);
+});
+
+test('assignment changes pay only for time spent at camp', async t => {
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    const { assignUnitToJob, unassignUnitFromJob } = await import('../actions.js');
+    loadGame();
+    state.units.thief.count = 1;
+    Date.now.mock.mockImplementation(() => now + 5000);
+    assignUnitToJob('thief', 'camp_tasks');
+    Date.now.mock.mockImplementation(() => now + 9000);
+    unassignUnitFromJob('thief', 'camp_tasks');
+    assert.equal(state.gold, 12);
+});

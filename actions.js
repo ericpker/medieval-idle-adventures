@@ -51,6 +51,7 @@ export function assignUnitToJob(unitId, jobId, amount = 1) {
     amount = Math.max(1, amount);
 
     if (idleUnits[unitId] >= amount) {
+        calculations.settleCampIncome();
         state.assignments[jobId][unitId] = (state.assignments[jobId][unitId] || 0) + amount;
         addLogMessage(`Assigned ${amount} ${definition.name}(s) to ${jobId.replace('_', ' ')}.`);
         triggerDebouncedSave();
@@ -76,6 +77,7 @@ export function unassignUnitFromJob(unitId, jobId, amount = 1) {
 
     const currentlyAssigned = state.assignments[jobId][unitId] || 0;
     if (currentlyAssigned >= amount) {
+        calculations.settleCampIncome();
         state.assignments[jobId][unitId] -= amount;
         addLogMessage(`Unassigned ${amount} ${definition.name}(s) from ${jobId.replace('_', ' ')}.`);
         triggerDebouncedSave();

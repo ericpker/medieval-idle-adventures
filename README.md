@@ -35,9 +35,15 @@ You must serve the files using a local web server:
 
 Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fixed clock and in-memory saves. They do not access your browser profile.
 
-## Future Plans
+## Stability first
 
-This version serves as the baseline. The project is planned to be migrated to TypeScript, React, and Redux Toolkit for improved maintainability, testing, and UI development, followed by feature expansions (mobile support, inventory, quests, etc.).
+Keep the existing game playable and preserve saves before expanding features or changing frameworks. Camp income follows elapsed time even when the browser delays timers.
+
+Still to verify in an isolated browser profile over local HTTP:
+
+1. Start fresh, recruit a thief and assign them to camp. Save and reload.
+2. With one thief at camp and another on a Minor Loot Run, switch tabs for at least one minute. Expect 0.5 gold per second plus a single 85 gold reward.
+3. Save and reload again. Confirm the adventure stays complete and the reward does not repeat.
 
 ## License
 
