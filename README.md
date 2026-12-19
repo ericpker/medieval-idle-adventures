@@ -39,7 +39,7 @@ Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fi
 
 [GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock.
 
-To run the browser check locally from the repository root with Node 24 and Google Chrome installed, use the following commands.
+To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 
 ```sh
 npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.1
