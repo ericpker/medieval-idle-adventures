@@ -57,6 +57,7 @@ function gameTick() {
     } else {
         // Partial update for performance
         ui.updateResourceDisplay();
+        ui.updateRecruitButtons();
         ui.updateActiveAdventures();
     }
 }

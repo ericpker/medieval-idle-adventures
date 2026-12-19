@@ -104,3 +104,35 @@ test('assignment changes pay only for time spent at camp', async t => {
     unassignUnitFromJob('thief', 'camp_tasks');
     assert.equal(state.gold, 12);
 });
+
+test('camp income enables recruitment at the current price without another action', async t => {
+    let tick;
+    globalThis.window = { addEventListener() {} };
+    t.mock.method(globalThis, 'setInterval', callback => { tick = callback; });
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    const thief = { dataset: { unitId: 'thief' }, disabled: true };
+    const soldier = { dataset: { unitId: 'soldier' }, disabled: true };
+    t.mock.method(document, 'querySelectorAll', selector =>
+        selector === '.recruit-button' ? [thief, soldier] : []);
+    await import('../game.js');
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify({
+        version: 3, gold: 11, lastSaveTime: now,
+        units: { thief: { count: 1 } },
+        assignments: { camp_tasks: { thief: 1 } },
+    }));
+    init();
+    assert.equal(state.units.thief.cost, 12);
+    Date.now.mock.mockImplementation(() => now + 1000);
+    tick();
+    assert.equal(state.gold, 11.5);
+    assert.equal(thief.disabled, true);
+    Date.now.mock.mockImplementation(() => now + 2000);
+    tick();
+    assert.equal(state.gold, 12);
+    assert.equal(thief.disabled, false);
+    assert.equal(soldier.disabled, true);
+    Date.now.mock.mockImplementation(() => now + 80_000);
+    tick();
+    assert.equal(state.gold, 51);
+    assert.equal(soldier.disabled, false);
+});

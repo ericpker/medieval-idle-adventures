@@ -19,6 +19,16 @@ export function updateResourceDisplay() {
     gpsCountEl.textContent = currentGPS.toFixed(1);
 }
 
+/** Refresh affordability without replacing controls between player actions. */
+export function updateRecruitButtons() {
+    for (const button of document.querySelectorAll('.recruit-button')) {
+        const id = button.dataset.unitId;
+        const cost = state.units[id]?.cost ?? state.unitDefinitions[id].baseCost;
+        const disabled = state.gold < cost;
+        if (button.disabled !== disabled) button.disabled = disabled;
+    }
+}
+
 /** Updates the list of recruitable units showing counts, cost, etc. */
 export function updateUnitList() {
     const wasFocusedElement = document.activeElement;
@@ -46,12 +56,9 @@ export function updateUnitList() {
             </div>
             <button class="recruit-button" id="${recruitButtonId}" data-unit-id="${unitId}">Recruit</button>
         `;
-        const button = unitEl.querySelector('.recruit-button');
-        if (state.gold < unitState.cost) {
-            button.disabled = true;
-        }
         unitListEl.appendChild(unitEl);
     }
+    updateRecruitButtons();
 
     if (focusId && document.getElementById(focusId)) {
         document.getElementById(focusId)?.focus();

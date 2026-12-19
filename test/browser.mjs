@@ -88,6 +88,29 @@ async function check(page, url) {
     await page.goto(url + '#151');
     await gold(42);
     assert.equal(await page.textContent('#gps-count'), '1.0');
+
+    // At one gold per second the first soldier becomes affordable after eight ticks.
+    const soldier = page.locator('#recruit-soldier-button');
+    const thief = page.locator('#recruit-thief-button');
+    const mage = page.locator('#recruit-mage-button');
+    await thief.focus();
+    for (let seconds = 1; seconds <= 8; seconds++) {
+        await page.evaluate(now => {
+            Date.now = () => now;
+            window.reviewTick();
+        }, start + (151 + seconds) * 1000);
+        await gold(42 + seconds);
+        assert.equal(await soldier.isEnabled(), seconds === 8);
+        assert.equal(await thief.isEnabled(), true);
+        assert.equal(await mage.isDisabled(), true);
+        assert.equal(await thief.evaluate(el => el === document.activeElement), true);
+    }
+    await soldier.click();
+    await gold(0);
+    assert.equal(await soldier.isDisabled(), true);
+    assert.equal(await thief.isDisabled(), true);
+    assert.equal(await page.locator('.unit').filter({ has: soldier })
+        .locator('.unit-count').textContent(), '1');
 }
 
 let browser;
