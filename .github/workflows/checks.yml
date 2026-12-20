@@ -23,8 +23,11 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version: '26'
+      - name: Check JavaScript with ESLint
+        run: |
+          npm install --no-save --package-lock=false --ignore-scripts eslint@10.1.0 @eslint/js@10.0.1 globals@13.23.0 playwright@1.66.1
+          node node_modules/eslint/bin/eslint.js .
       - run: node test/saveLoad.test.mjs
       - name: Check in the runner's sandboxed Chrome
         run: |
-          npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.1
           node test/browser.mjs

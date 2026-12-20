@@ -44,7 +44,8 @@ Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fi
 To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 
 ```sh
-npm install --no-save --package-lock=false --ignore-scripts playwright@1.66.1
+npm install --no-save --package-lock=false --ignore-scripts eslint@10.1.0 @eslint/js@10.0.1 globals@13.23.0 playwright@1.66.1
+node node_modules/eslint/bin/eslint.js .
 node test/browser.mjs
 ```
 

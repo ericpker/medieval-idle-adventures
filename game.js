@@ -28,12 +28,10 @@ function gameTick() {
 
     // Process Completed Adventures
     if (completedAdventures.length > 0) {
-        let totalReward = 0;
         completedAdventures.forEach(adv => {
             state.setGold(state.gold + adv.reward);
-            totalReward += adv.reward;
             const unitSummary = Object.entries(adv.units)
-                                     .filter(([id, count]) => count > 0)
+                                     .filter(([, count]) => count > 0)
                                      .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
                                      .join(', ');
             const advName = state.adventureDefinitions[adv.type]?.name || adv.type;
@@ -75,7 +73,7 @@ function attachListeners() {
     newGameButton.addEventListener('click', saveLoad.resetGame);
 
     // Save on Close Attempt
-    window.addEventListener('beforeunload', (event) => {
+    window.addEventListener('beforeunload', () => {
         try { saveLoad.saveGame(false); }
         catch(e) { console.error("Error during beforeunload save attempt:", e); }
     });

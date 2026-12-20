@@ -119,11 +119,10 @@ export function updateAvailableAdventures() {
         isInput: wasFocusedElement?.tagName === 'INPUT'
     };
     const inputValues = {};
-    if (focusData.isInput || true) { // Always grab values before redraw
-        document.querySelectorAll('#available-adventures .adventure-unit-select input[type="number"]').forEach(input => {
-            inputValues[input.dataset.unitId + '_' + input.closest('.adventure-details')?.dataset.adventureTypeId] = input.value;
-        });
-    }
+    // Preserve all entered values across redraws, including unfocused inputs.
+    document.querySelectorAll('#available-adventures .adventure-unit-select input[type="number"]').forEach(input => {
+        inputValues[input.dataset.unitId + '_' + input.closest('.adventure-details')?.dataset.adventureTypeId] = input.value;
+    });
 
     availableAdventuresEl.innerHTML = '<h3>Available</h3>';
     const idleUnits = calculations.getIdleUnits();
@@ -185,7 +184,7 @@ export function updateAvailableAdventures() {
         focusedInput?.focus();
         // Attempt to restore cursor position (simple approach)
         if (focusedInput) {
-            try { focusedInput.selectionStart = focusedInput.selectionEnd = focusedInput.value.length; } catch(e) {}
+            try { focusedInput.selectionStart = focusedInput.selectionEnd = focusedInput.value.length; } catch { /* Number inputs may reject selection. */ }
         }
     }
 }
@@ -205,7 +204,7 @@ export function updateActiveAdventures() {
             const progressPercent = Math.min(100, (elapsedTime / adv.duration) * 100);
 
             const unitSummary = Object.entries(adv.units)
-                                     .filter(([id, count]) => count > 0)
+                                     .filter(([, count]) => count > 0)
                                      .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
                                      .join(', ');
 

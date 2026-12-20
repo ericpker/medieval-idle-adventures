@@ -1,3 +1,4 @@
+/* global window, document, localStorage */
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import * as state from '../state.js';
