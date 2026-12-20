@@ -39,7 +39,7 @@ Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fi
 
 ## Browser checks
 
-[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also injects a single storage read failure and checks that the original save survives temporary play and reload.
+[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`). The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also injects a single storage read failure and checks that the original save survives temporary play and reload.
 
 To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 
