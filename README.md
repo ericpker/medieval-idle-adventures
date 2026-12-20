@@ -13,6 +13,8 @@ A simple web-based idle game built with HTML, CSS, and Vanilla JavaScript using 
 *   **Saving:** Progress is saved automatically to your browser's `localStorage` periodically, after actions, and when closing the tab (best effort). Manual Save/New Game buttons are available.
 *   **Offline Progress:** When you load the game, it calculates earnings from jobs and completed adventures that occurred while the game was closed (requires save format v3+, older saves load but skip this calculation until re-saved).
 
+If the game cannot load your save, you can play temporarily. Saving stays disabled to protect the original progress. Restore browser storage access and reload to retry. Choosing **New Game** and confirming erases the old save. If a write fails during normal play, autosave will retry.
+
 ## Technology Stack
 
 *   HTML5

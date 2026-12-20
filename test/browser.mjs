@@ -111,6 +111,28 @@ async function check(page, url) {
     assert.equal(await thief.isDisabled(), true);
     assert.equal(await page.locator('.unit').filter({ has: soldier })
         .locator('.unit-count').textContent(), '1');
+
+    // Save settles 58 seconds of camp income before the next regular tick.
+    await page.evaluate(now => { Date.now = () => now; }, start + 217_000);
+    await page.click('#save-button');
+    await gold(58);
+    assert.equal(await soldier.isEnabled(), true);
+
+    await page.click('#unassign-camp_tasks-thief-button');
+    await page.click('#unassign-camp_tasks-thief-button');
+    const loot = page.locator('#adventure-minor_loot_run-thief-input');
+    const caravan = page.locator('#adventure-guard_caravan-thief-input');
+    const startLoot = page.locator('button[data-adventure-type-id="minor_loot_run"]');
+    await loot.fill('1');
+    await caravan.fill('1');
+    await startLoot.click();
+    assert.equal(await loot.inputValue(), '0');
+    assert.equal(await caravan.inputValue(), '1');
+    await startLoot.click();
+    assert.equal(await page.locator('.active-adventure-display').count(), 1);
+    await loot.fill('1');
+    await startLoot.click();
+    assert.equal(await page.locator('.active-adventure-display').count(), 2);
 }
 
 let browser;

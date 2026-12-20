@@ -57,7 +57,6 @@ function gameTick() {
     } else {
         // Partial update for performance
         ui.updateResourceDisplay();
-        ui.updateRecruitButtons();
         ui.updateActiveAdventures();
     }
 }
@@ -139,8 +138,10 @@ function handleStartAdventureClick(event) {
           });
 
           if (totalUnitsSelected > 0) {
-              actions.startAdventure(adventureTypeId, unitsToSend);
-              ui.updateUI(); // Update UI after action (will reset inputs)
+              if (actions.startAdventure(adventureTypeId, unitsToSend)) {
+                  inputs.forEach(input => { input.value = '0'; });
+                  ui.updateUI();
+              }
           } else {
               ui.addLogMessage("Please select at least one unit to send.");
           }

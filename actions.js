@@ -90,12 +90,13 @@ export function unassignUnitFromJob(unitId, jobId, amount = 1) {
  * Starts a new adventure with the specified units.
  * @param {string} adventureTypeId - The ID of the adventure definition.
  * @param {Object.<string, number>} unitsToSend - Object mapping unitId to the count being sent.
+ * @returns {boolean} Whether the units departed.
  */
 export function startAdventure(adventureTypeId, unitsToSend) {
     const adventureDef = state.adventureDefinitions[adventureTypeId];
     if (!adventureDef) {
         addLogMessage(`Error: Unknown adventure type "${adventureTypeId}".`);
-        return;
+        return false;
     }
 
     const idleUnits = calculations.getIdleUnits();
@@ -143,4 +144,5 @@ export function startAdventure(adventureTypeId, unitsToSend) {
         addLogMessage(`Started "${adventureDef.name}"! Units (${unitSummary}) departed. Expecting ${reward.toLocaleString()} gold.`);
         triggerDebouncedSave();
     }
+    return canStart;
 }

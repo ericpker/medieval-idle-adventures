@@ -17,10 +17,11 @@ export function updateResourceDisplay() {
     goldCountEl.textContent = Math.floor(state.gold).toLocaleString();
     const currentGPS = calculations.calculateCurrentGPS();
     gpsCountEl.textContent = currentGPS.toFixed(1);
+    updateRecruitButtons();
 }
 
 /** Refresh affordability without replacing controls between player actions. */
-export function updateRecruitButtons() {
+function updateRecruitButtons() {
     for (const button of document.querySelectorAll('.recruit-button')) {
         const id = button.dataset.unitId;
         const cost = state.units[id]?.cost ?? state.unitDefinitions[id].baseCost;

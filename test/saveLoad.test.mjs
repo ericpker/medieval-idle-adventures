@@ -8,12 +8,13 @@ const element = () => ({
     dataset: {}, classList: { add() {} }, children: [],
     insertBefore() {}, appendChild() {}, addEventListener() {}, querySelector: element,
 });
+const balance = element();
 globalThis.document = {
     addEventListener: (_, callback) => { init = callback; },
-    getElementById: element, createElement: element, querySelector: element,
+    getElementById: id => id === 'gold-count' ? balance : element(), createElement: element, querySelector: element,
     querySelectorAll: () => [],
 };
-const { loadGame, saveGame } = await import('../saveLoad.js');
+const { loadGame, saveGame, resetGame, triggerDebouncedSave } = await import('../saveLoad.js');
 const now = 1_000_000;
 
 beforeEach(t => {
@@ -134,5 +135,117 @@ test('camp income enables recruitment at the current price without another actio
     Date.now.mock.mockImplementation(() => now + 80_000);
     tick();
     assert.equal(state.gold, 51);
+    assert.equal(soldier.disabled, false);
+});
+
+test('denied storage starts a temporary game and protects unread progress', async t => {
+    seed(2, 0);
+    const saved = localStorage.getItem(state.SAVE_KEY);
+    const deny = () => { throw new Error('Storage unavailable'); };
+    const read = t.mock.method(localStorage, 'getItem', deny);
+    const remove = t.mock.method(localStorage, 'removeItem', deny);
+    const write = t.mock.method(localStorage, 'setItem');
+    t.mock.method(console, 'error', () => {});
+    let tick, unload;
+    globalThis.window = {
+        confirm: () => true,
+        addEventListener(name, fn) { if (name === 'beforeunload') unload = fn; },
+    };
+    t.mock.method(globalThis, 'setInterval', fn => { tick = fn; });
+    await import('../game.js');
+    init();
+    assert.equal(balance.textContent, '10');
+    assert.equal(remove.mock.callCount(), 0);
+    read.mock.restore();
+    for (let i = 0; i < 12; i++) tick();
+    saveGame(true);
+    unload();
+    resetGame(); // Removal is still unavailable.
+    saveGame();
+    assert.equal(write.mock.callCount(), 0);
+    assert.equal(localStorage.getItem(state.SAVE_KEY), saved);
+    assert.equal(loadGame(), true);
+    assert.equal(state.gold, 20);
+    saveGame();
+    assert.equal(write.mock.callCount(), 1);
+});
+
+test('malformed saves survive until an explicit, successful reset', t => {
+    t.mock.method(console, 'error', () => {});
+    localStorage.setItem(state.SAVE_KEY, '{');
+    globalThis.window = { confirm: () => false };
+    assert.equal(loadGame(), false);
+    resetGame();
+    saveGame();
+    assert.equal(localStorage.getItem(state.SAVE_KEY), '{');
+    window.confirm = () => true;
+    resetGame();
+    saveGame();
+    assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).gold, 10);
+});
+
+test('a failed delayed save releases the timer and periodic saves resume', async t => {
+    let tick, delayed;
+    globalThis.window = { addEventListener() {} };
+    t.mock.method(globalThis, 'setInterval', fn => { tick = fn; });
+    t.mock.method(globalThis, 'setTimeout', fn => { delayed = fn; return 17; });
+    t.mock.method(console, 'error', () => {});
+    await import('../game.js');
+    init();
+    const failed = t.mock.method(localStorage, 'setItem', () => { throw Error('Full'); });
+    triggerDebouncedSave();
+    delayed();
+    assert.equal(failed.mock.callCount(), 1);
+    failed.mock.restore();
+    for (let i = 0; i < state.SAVE_INTERVAL_SECONDS; i++) tick();
+    assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).gold, 10);
+});
+
+test('successful adventure dispatch clears only that selection', async t => {
+    const available = element();
+    let start;
+    available.addEventListener = (_, fn) => { start = fn; };
+    const get = document.getElementById;
+    t.mock.method(document, 'getElementById', id => id === 'available-adventures' ? available : get(id));
+    globalThis.window = { addEventListener() {} };
+    t.mock.method(globalThis, 'setInterval', () => null);
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    await import('../game.js');
+    init();
+    state.units.thief.count = 2;
+    const input = type => ({
+        value: '1', dataset: { unitId: 'thief' }, getAttribute: () => '2',
+        closest: () => ({ dataset: { adventureTypeId: type } }),
+    });
+    const loot = input('minor_loot_run');
+    const caravan = input('guard_caravan');
+    t.mock.method(document, 'querySelectorAll', selector =>
+        selector.startsWith('#available-adventures') ? [loot, caravan] : []);
+    const click = type => start({ preventDefault() {}, target: {
+        matches: () => true, dataset: { adventureTypeId: type },
+        closest: () => ({ querySelectorAll: () => [loot] }),
+    }});
+    click('unknown');
+    assert.equal(loot.value, '1');
+    click('minor_loot_run');
+    assert.equal(caravan.value, '1');
+    click('minor_loot_run');
+    assert.equal(state.activeAdventures.length, 1);
+    loot.value = '1';
+    click('minor_loot_run');
+    assert.equal(state.activeAdventures.length, 2);
+});
+
+test('saving between ticks refreshes the gold and recruitment controls', t => {
+    const soldier = { dataset: { unitId: 'soldier' }, disabled: true };
+    t.mock.method(document, 'querySelectorAll', () => [soldier]);
+    loadGame();
+    state.setGold(49.5);
+    state.units.thief.count = state.assignments.camp_tasks.thief = 2;
+    balance.textContent = '49';
+    Date.now.mock.mockImplementation(() => now + 500);
+    saveGame(true);
+    assert.equal(state.gold, 50);
+    assert.equal(balance.textContent, '50');
     assert.equal(soldier.disabled, false);
 });

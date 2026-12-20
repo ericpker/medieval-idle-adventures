@@ -1,6 +1,10 @@
 import * as state from './state.js';
-import { addLogMessage, updateUI } from './ui.js';
+import { addLogMessage, updateResourceDisplay, updateUI } from './ui.js';
 import { calculateCurrentGPS, resetIncomeClock, settleCampIncome } from './calculations.js';
+
+// Only a successful load or a confirmed reset may unlock writes after a read error.
+let saveBlocked = false;
+const storageWarning = "Could not load your save. Saving is disabled to protect it. Restore storage access and reload to retry, or choose New Game to erase it.";
 
 /**
  * Triggers a debounced save operation.
@@ -8,6 +12,7 @@ import { calculateCurrentGPS, resetIncomeClock, settleCampIncome } from './calcu
 export function triggerDebouncedSave() {
     clearTimeout(state.purchaseSaveTimeout);
     state.setPurchaseSaveTimeout(setTimeout(() => {
+        state.setPurchaseSaveTimeout(null);
         saveGame(false);
     }, state.DEBOUNCE_SAVE_DELAY_MS));
 }
@@ -18,7 +23,14 @@ export function triggerDebouncedSave() {
  */
 export function saveGame(isManual = false) {
     const lastSaveTime = Date.now();
+    const previousGold = state.gold;
     settleCampIncome(lastSaveTime);
+    if (state.gold !== previousGold) updateResourceDisplay();
+    state.setSaveTimer(0);
+    if (saveBlocked) {
+        if (isManual) addLogMessage(storageWarning);
+        return;
+    }
     const saveData = {
         version: 3,
         gold: state.gold,
@@ -30,8 +42,6 @@ export function saveGame(isManual = false) {
     try {
         localStorage.setItem(state.SAVE_KEY, JSON.stringify(saveData));
         if (isManual) addLogMessage(`Game Manually Saved.`);
-        state.setSaveTimer(0);
-        if (!isManual && state.purchaseSaveTimeout) state.setPurchaseSaveTimeout(null);
     } catch (error) {
         console.error("Error saving game:", error);
         addLogMessage("Warning: Could not save game progress!");
@@ -46,7 +56,7 @@ export function saveGame(isManual = false) {
 export function loadGame() {
     try {
         const savedDataString = localStorage.getItem(state.SAVE_KEY);
-        if (savedDataString) {
+        if (savedDataString !== null) {
             const loadedData = JSON.parse(savedDataString);
             let canCalculateOffline = false;
             const saveVersion = loadedData.version || 1;
@@ -134,13 +144,15 @@ export function loadGame() {
             state.setActiveAdventures(currentActiveAdventures);
             validateAssignments(); // Final validation
 
+            saveBlocked = false;
             addLogMessage("Game progress loaded.");
             return true;
         }
+        saveBlocked = false;
     } catch (error) {
+        saveBlocked = true;
         console.error("Error loading game:", error);
-        addLogMessage("Warning: Could not parse saved game data. Starting new game.");
-        localStorage.removeItem(state.SAVE_KEY);
+        addLogMessage(storageWarning);
     }
     initializeDefaultState();
     return false;
@@ -216,7 +228,12 @@ function validateAssignments() {
 export function resetGame() {
     if (window.confirm("Are you sure you want to start a new game? All progress will be lost!")) {
         try { localStorage.removeItem(state.SAVE_KEY); }
-        catch (error) { console.error("Error clearing save data:", error); }
+        catch (error) {
+            console.error("Error clearing save data:", error);
+            addLogMessage("Could not clear the save. New game cancelled.");
+            return;
+        }
+        saveBlocked = false;
         initializeDefaultState();
         addLogMessage("New game started. Previous save wiped.");
         updateUI();
