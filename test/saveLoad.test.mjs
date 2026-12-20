@@ -288,3 +288,13 @@ test('saving between ticks refreshes the gold and recruitment controls', t => {
     assert.equal(balance.textContent, '50');
     assert.equal(soldier.disabled, false);
 });
+
+test('the background check rejects an old save even if its income is correct', async () => {
+    const { checkManualSave } = await import('./stability.mjs');
+    const receipt = '[09:17:30] Game Manually Saved.';
+    const previous = { gold: 118, lastSaveTime: now - 2200 };
+    assert.throws(() => checkManualSave(now, previous, receipt), /stale/i);
+    assert.throws(() => checkManualSave(now, { ...previous, lastSaveTime: now },
+        'Warning: Could not save game progress!'), /manual save/i);
+    checkManualSave(now, { gold: 119.1, lastSaveTime: now }, receipt);
+});

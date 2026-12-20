@@ -8,9 +8,20 @@ import { setTimeout as delay } from 'node:timers/promises';
 
 const saveKey = 'medievalIdleAdventureSaveData_v2';
 
+export function checkManualSave(before, saved, message) {
+    assert.ok(message?.endsWith('Game Manually Saved.'), 'Manual save failed');
+    assert.ok(saved?.lastSaveTime >= before, 'Stored save is stale');
+}
+
 async function save(page) {
+    const before = await page.evaluate(() => Date.now());
     await page.click('#save-button');
-    return page.evaluate(key => JSON.parse(localStorage.getItem(key)), saveKey);
+    const { saved, message } = await page.evaluate(key => ({
+        saved: JSON.parse(localStorage.getItem(key)),
+        message: document.querySelector('#log-messages')?.firstElementChild?.textContent,
+    }), saveKey);
+    checkManualSave(before, saved, message);
+    return saved;
 }
 
 // One thief remains in camp throughout. Use the time recorded by each save,
