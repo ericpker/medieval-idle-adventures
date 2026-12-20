@@ -1,0 +1,15 @@
+# Medieval Idle Adventures roadmap
+
+Keep existing saves usable and rewards predictable before expanding gameplay or changing frameworks. Use disposable browser profiles and synthetic saves for every check.
+
+## Automated checks
+
+- [x] Run the [Node tests](README.md#save-and-offline-reward-tests) for new and legacy saves, delayed income, one-time adventure rewards, recruitment, adventure selection and recovery after storage errors.
+- [ ] Run the [browser suite](README.md#browser-checks) at both viewport sizes with the new storage scenario. A failed read should show a warning and allow temporary play. Manual save, periodic saves and leaving the page must preserve the original save. Returning should restore 118 gold and 0.5 gold per second, then allow normal saving.
+
+## Browser checks still needed
+
+- [ ] Block site storage in a disposable profile after saving. Reopen the game, check the warning and play temporarily. Restore access without clearing site data and reload. Confirm the original units and gold return, including any elapsed camp income. The automated test injects one read error and leaves writes available. Browser settings may deny access to the entire storage API.
+- [ ] Follow the [background tab check](README.md#stability-first) with a real clock. Verify one Minor Loot Run reward and the correct camp earnings after resuming and reloading. Controlled ticks do not exercise browser throttling.
+
+Record the tested revision, browser version and outcome when completing each browser check. Resolve save loss or duplicate rewards before adding gameplay.

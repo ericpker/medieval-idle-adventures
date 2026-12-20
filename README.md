@@ -39,7 +39,7 @@ Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fi
 
 ## Browser checks
 
-[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock.
+[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also injects a single storage read failure and checks that the original save survives temporary play and reload.
 
 To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 
@@ -52,7 +52,7 @@ node test/browser.mjs
 
 Keep the existing game playable and preserve saves before expanding features or changing frameworks. Camp income follows elapsed time even when the browser delays timers.
 
-Still to verify in an isolated browser profile over local HTTP:
+Follow the [stability roadmap](ROADMAP.md) for storage recovery and browser checks. Verify background play in an isolated browser profile over local HTTP.
 
 1. Start fresh, recruit a thief and assign them to camp. Save and reload.
 2. With one thief at camp and another on a Minor Loot Run, switch tabs for at least one minute. Expect 0.5 gold per second plus a single 85 gold reward.

@@ -36,7 +36,7 @@ async function check(page, url) {
     }
     // Hold the one-second game loop so the test controls delayed and queued ticks.
     await page.addInitScript(start => {
-        const now = start + Number(location.hash.slice(1)) * 1000;
+        const now = start + Number(location.hash.slice(1).split(':')[0]) * 1000;
         Date.now = () => now;
         const interval = window.setInterval.bind(window);
         window.setInterval = (callback, delay, ...args) => {
@@ -63,6 +63,39 @@ async function check(page, url) {
     await page.click('#save-button');
     await page.reload();
     await gold(118);
+
+    // Fail only the next load. Leave writes and removal available so a stray
+    // save or reset would change the real localStorage entry in this profile.
+    const savedGame = () => page.evaluate(() =>
+        localStorage.getItem('medievalIdleAdventureSaveData_v2'));
+    const original = await savedGame();
+    assert.equal(JSON.parse(original).gold, 118);
+    await page.addInitScript(() => {
+        if (location.hash !== '#90:deny-read') return;
+        const read = Storage.prototype.getItem;
+        Storage.prototype.getItem = function (key) {
+            if (this !== localStorage || key !== 'medievalIdleAdventureSaveData_v2') {
+                return read.call(this, key);
+            }
+            Storage.prototype.getItem = read;
+            throw new DOMException('Temporary read denial', 'SecurityError');
+        };
+    });
+    await returnAfter('90:deny-read');
+    await gold(10);
+    assert.match(await page.textContent('#log-messages'), /Saving is disabled/);
+    await page.evaluate(() => {
+        for (let i = 0; i < 10; i++) window.reviewTick();
+    });
+    assert.equal(await savedGame(), original);
+    await page.click('#recruit-thief-button');
+    await gold(0);
+    await page.click('#save-button');
+    assert.equal(await savedGame(), original);
+    await returnAfter(90);
+    await gold(118);
+    assert.equal(await page.textContent('#gps-count'), '0.5');
+    assert.equal(await savedGame(), original);
 
     // The second thief is back. Two thieves make one full gold per second.
     await page.click('#assign-camp_tasks-thief-button');
