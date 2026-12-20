@@ -30,4 +30,8 @@ jobs:
       - run: node test/saveLoad.test.mjs
       - name: Check in the runner's sandboxed Chrome
         run: |
-          node test/browser.mjs
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            xvfb-run -a node test/browser.mjs --stability
+          else
+            node test/browser.mjs
+          fi

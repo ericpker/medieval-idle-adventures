@@ -187,7 +187,12 @@ async function check(page, url) {
 let browser;
 try {
     const url = await medievalServer();
+    if (process.argv.includes('--stability')) {
+        const { checkStability } = await import('./stability.mjs');
+        await checkStability(url);
+    }
     browser = await chromium.launch({ channel: 'chrome', chromiumSandbox: true });
+    console.log('Chrome', browser.version());
     for (const [width, height] of [[390, 844], [1280, 900]]) {
         const page = await browser.newPage({ viewport: { width, height } });
         const errors = [];

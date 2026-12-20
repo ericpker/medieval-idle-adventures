@@ -6,9 +6,13 @@ Keep existing saves usable and rewards predictable before expanding gameplay or 
 
 - [x] Run the [Node tests](README.md#save-and-offline-reward-tests) for new and legacy saves, delayed income, one-time adventure rewards, recruitment, adventure selection and recovery after storage errors.
 - [x] Validate saves before paying offline rewards. Node checks cover newer formats, malformed values and units assigned twice. Temporary play must leave the original save untouched.
-- [ ] Run the [browser suite](README.md#browser-checks) at both viewport sizes after the save validation changes. A newer format must survive a manual save and reload unchanged. A failed read should show a warning and allow temporary play. Manual save, periodic saves and leaving the page must preserve the original save. Returning should restore 118 gold and 0.5 gold per second, then allow normal saving.
+- [x] Run the [browser suite](README.md#browser-checks) at both viewport sizes after the save validation changes. A newer format must survive a manual save and reload unchanged. A failed read should show a warning and allow temporary play. Manual save, periodic saves and leaving the page must preserve the original save. Returning should restore 118 gold and 0.5 gold per second, then allow normal saving.
+
+The [hosted check on 4476a00](https://github.com/ericpker/medieval-idle-adventures/actions/runs/50588298573) passed at 390×844 and 1280×900 in sandboxed Chrome. The earlier log omitted its version. Subsequent runs print it.
 
 ## Browser checks still needed
+
+The [manual workflow](README.md#full-storage-and-background-checks) exercises both scenarios in a disposable Chrome profile. Record the observed results after it runs.
 
 - [ ] Block site storage in a disposable profile after saving. Reopen the game, check the warning and play temporarily. Restore access without clearing site data and reload. Confirm the original units and gold return, including any elapsed camp income. The automated test injects one read error and leaves writes available. Browser settings may deny access to the entire storage API.
 - [ ] Follow the [background tab check](README.md#stability-first) with a real clock. Verify one Minor Loot Run reward and the correct camp earnings after resuming and reloading. Controlled ticks do not exercise browser throttling.
