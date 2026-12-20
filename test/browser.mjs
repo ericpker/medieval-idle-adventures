@@ -10,7 +10,7 @@ let server;
 
 async function medievalServer() {
     const files = new Map();
-    for (const name of ['index.html', 'style.css', 'game.js', 'state.js', 'actions.js',
+    for (const name of ['index.html', 'icon.svg', 'style.css', 'game.js', 'state.js', 'actions.js',
                         'calculations.js', 'saveLoad.js', 'ui.js']) {
         const file = join(root, name);
         assert.equal(await realpath(file), file, 'Unexpected symlink');
@@ -19,7 +19,8 @@ async function medievalServer() {
     server = createServer((req, res) => {
         if (req.method !== 'GET' || !files.has(req.url)) return res.writeHead(404).end();
         const mime = req.url.endsWith('.js') ? 'text/javascript'
-            : req.url.endsWith('.css') ? 'text/css' : 'text/html';
+            : req.url.endsWith('.css') ? 'text/css'
+            : req.url.endsWith('.svg') ? 'image/svg+xml' : 'text/html';
         res.writeHead(200, { 'Content-Type': mime + '; charset=utf-8' }).end(files.get(req.url));
     });
     server.listen(0, '127.0.0.1');
@@ -46,6 +47,12 @@ async function check(page, url) {
         };
     }, start);
     await page.goto(url);
+    assert.ok(await page.evaluate(async () => {
+        const image = new Image();
+        image.src = document.querySelector('link[rel="icon"]').href;
+        await image.decode();
+        return image.src === new URL('icon.svg', document.baseURI).href && image.naturalWidth > 0;
+    }), 'The game favicon must load');
     await gold(10);
     await page.click('#recruit-thief-button');
     await page.click('#assign-camp_tasks-thief-button');

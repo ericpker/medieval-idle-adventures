@@ -18,3 +18,8 @@ The [manual workflow](README.md#full-storage-and-background-checks) exercises bo
 - [ ] Follow the [background tab check](README.md#stability-first) with a real clock. Verify one Minor Loot Run reward and the correct camp earnings after resuming and reloading. Controlled ticks do not exercise browser throttling.
 
 Record the tested revision, browser version and outcome when completing each browser check. Resolve save loss or duplicate rewards before adding gameplay.
+
+## Game icon
+
+- [x] Use the [castle and flag](icon.svg) as the website favicon. Inspect the mark at 16 and 80 pixels.
+- [ ] Confirm the browser check decodes the SVG and the published site shows it in the tab.

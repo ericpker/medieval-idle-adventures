@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <title>Medieval Idle Adventures</title>
+  <rect width="32" height="32" rx="7" fill="#39263F"/>
+  <path fill="#EB6561" d="M15 3H26L22 6L26 9H15Z"/>
+  <path fill="#FFE3A0" d="M14 3H16V13H20V10H23V13H26V10H29V17L26 19V27H19V23Q19 20 16 20Q13 20 13 23V27H6V19L3 17V10H6V13H9V10H12V13H14Z"/>
+  <path fill="#D89345" d="M5 17H27L25 19H7Z M6 24H13V27H6Z M19 24H26V27H19Z"/>
+</svg>
