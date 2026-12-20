@@ -108,6 +108,22 @@ async function check(page, url) {
     await page.evaluate(() => window.reviewTick());
     await gold(179);
 
+    // Simulate returning to an older game release after a save format upgrade.
+    const newer = JSON.stringify({ ...JSON.parse(original), version: 4, newProgress: 99 });
+    await page.addInitScript(save => {
+        if (location.hash === '#151:newer') {
+            localStorage.setItem('medievalIdleAdventureSaveData_v2', save);
+        }
+    }, newer);
+    await returnAfter('151:newer');
+    await gold(10);
+    assert.match(await page.textContent('#log-messages'), /Saving is disabled/);
+    await page.click('#save-button');
+    assert.equal(await savedGame(), newer);
+    await returnAfter(151);
+    assert.equal(await savedGame(), newer);
+    await gold(10);
+
     // Seed only after leaving the game so its unload save cannot replace the fixture.
     await page.goto('about:blank');
     await page.addInitScript(({ origin, start }) => {

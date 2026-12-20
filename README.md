@@ -11,9 +11,9 @@ A simple web-based idle game built with HTML, CSS, and Vanilla JavaScript using 
 *   **Assignments:** Assign idle units to "Camp Tasks" to generate passive Gold Per Second (GPS).
 *   **Adventures:** Send idle units on timed adventures ("Minor Loot Run", "Guard Caravan"). Units are unavailable during the adventure but return with a lump-sum Gold reward upon completion.
 *   **Saving:** Progress is saved automatically to your browser's `localStorage` periodically, after actions, and when closing the tab (best effort). Manual Save/New Game buttons are available.
-*   **Offline Progress:** When you load the game, it calculates earnings from jobs and completed adventures that occurred while the game was closed (requires save format v3+, older saves load but skip this calculation until re-saved).
+*   **Offline Progress:** When you load the game, it calculates earnings from jobs and completed adventures that occurred while the game was closed (requires save format v3, older saves load but skip this calculation until saved again).
 
-If the game cannot load your save, you can play temporarily. Saving stays disabled to protect the original progress. Restore browser storage access and reload to retry. Choosing **New Game** and confirming erases the old save. If a write fails during normal play, autosave will retry.
+If storage is unavailable or a save is damaged or from a newer version, you can play temporarily. Saving stays disabled to protect the original progress. Restore storage access or open a compatible game version and reload to retry. Choosing **New Game** and confirming erases the old save. If a write fails during normal play, autosave will retry.
 
 ## Technology Stack
 
@@ -39,7 +39,7 @@ Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fi
 
 ## Browser checks
 
-[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`). The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also injects a single storage read failure and checks that the original save survives temporary play and reload.
+[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`). The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also checks that temporary play and reload preserve the original save after a storage read failure or an unsupported format.
 
 To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 

@@ -3,16 +3,16 @@ import * as state from './state.js';
 /**
  * Calculate total cost for the next unit of a specific type.
  * @param {string} unitId - The ID of the unit type.
+ * @param {number} [count] - Owned count when checking a save before loading it.
  * @returns {number} - The calculated cost.
  */
-export function calculateNextCost(unitId) {
+export function calculateNextCost(unitId, count = state.units[unitId]?.count ?? 0) {
     const definition = state.unitDefinitions[unitId];
-    const unit = state.units[unitId];
     if (!definition) return 0; // Should not happen if called correctly
-    if (!unit || unit.count === 0) return definition.baseCost; // Return base cost if none owned
+    if (count === 0) return definition.baseCost; // Return base cost if none owned
 
     // Cost increases by 15% per unit owned
-    return Math.ceil(definition.baseCost * Math.pow(1.15, Math.max(0, unit.count)));
+    return Math.ceil(definition.baseCost * Math.pow(1.15, Math.max(0, count)));
 }
 
 /**

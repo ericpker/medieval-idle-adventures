@@ -57,6 +57,44 @@ test('legacy saves restore units and gold without offline rewards', () => {
     assert.equal(state.activeAdventures.length, 2);
 });
 
+test('unversioned saves retain fractional gold and higher saved recruitment costs', () => {
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify({
+        gold: 12.5, units: { thief: { count: 1, cost: 17 } },
+    }));
+    assert.equal(loadGame(), true);
+    assert.equal(state.gold, 12.5);
+    assert.equal(state.units.thief.cost, 17);
+    saveGame();
+    assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).version, 3);
+});
+
+for (const [problem, change] of [
+    ['a newer version', save => { save.version = 4; save.newProgress = 99; }],
+    ['a string balance', save => { save.gold = '20'; }],
+    ['an invalid timestamp', save => { save.lastSaveTime = null; }],
+    ['a fractional unit count', save => { save.units.thief.count = 3.5; }],
+    ['a negative assignment', save => { save.assignments.camp_tasks.thief = -1; }],
+    ['a missing payout', save => { delete save.activeAdventures[0].reward; }],
+    ['an invalid pending adventure', save => { save.activeAdventures[1].units = {}; }],
+    ['a double-booked returning thief', save => { save.units.thief.count = 2; }],
+]) {
+    test(`protect saves with ${problem} before paying offline rewards`, t => {
+        t.mock.method(console, 'error', () => {});
+        seed(3, 10_000);
+        const data = JSON.parse(localStorage.getItem(state.SAVE_KEY));
+        change(data);
+        const original = JSON.stringify(data);
+        localStorage.setItem(state.SAVE_KEY, original);
+        assert.equal(loadGame(), false);
+        assert.equal(state.gold, 10);
+        assert.equal(state.units.thief.count, 0);
+        assert.deepEqual(state.activeAdventures, []);
+        saveGame(true);
+        saveGame();
+        assert.equal(localStorage.getItem(state.SAVE_KEY), original);
+    });
+}
+
 for (const elapsed of [10_000, 1_000, 500]) {
     test(`after ${elapsed} ms pay camp income and only the completed adventure once`, () => {
         seed(3, elapsed);

@@ -5,7 +5,8 @@ Keep existing saves usable and rewards predictable before expanding gameplay or 
 ## Automated checks
 
 - [x] Run the [Node tests](README.md#save-and-offline-reward-tests) for new and legacy saves, delayed income, one-time adventure rewards, recruitment, adventure selection and recovery after storage errors.
-- [ ] Run the [browser suite](README.md#browser-checks) at both viewport sizes with the new storage scenario. A failed read should show a warning and allow temporary play. Manual save, periodic saves and leaving the page must preserve the original save. Returning should restore 118 gold and 0.5 gold per second, then allow normal saving.
+- [x] Validate saves before paying offline rewards. Node checks cover newer formats, malformed values and units assigned twice. Temporary play must leave the original save untouched.
+- [ ] Run the [browser suite](README.md#browser-checks) at both viewport sizes after the save validation changes. A newer format must survive a manual save and reload unchanged. A failed read should show a warning and allow temporary play. Manual save, periodic saves and leaving the page must preserve the original save. Returning should restore 118 gold and 0.5 gold per second, then allow normal saving.
 
 ## Browser checks still needed
 

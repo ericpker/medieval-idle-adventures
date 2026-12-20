@@ -1,10 +1,12 @@
 import * as state from './state.js';
 import { addLogMessage, updateResourceDisplay, updateUI } from './ui.js';
-import { calculateCurrentGPS, resetIncomeClock, settleCampIncome } from './calculations.js';
+import { calculateCurrentGPS, calculateNextCost, resetIncomeClock, settleCampIncome } from './calculations.js';
+
+const SAVE_VERSION = 3;
 
 // Only a successful load or a confirmed reset may unlock writes after a read error.
 let saveBlocked = false;
-const storageWarning = "Could not load your save. Saving is disabled to protect it. Restore storage access and reload to retry, or choose New Game to erase it.";
+const storageWarning = "Could not load your save. Saving is disabled to protect it. Reload with storage access and a compatible game version to retry, or choose New Game to erase it.";
 
 /**
  * Triggers a debounced save operation.
@@ -18,7 +20,7 @@ export function triggerDebouncedSave() {
 }
 
 /**
- * Saves the current game state to localStorage (v3+ format).
+ * Saves the current game state to localStorage.
  * @param {boolean} [isManual=false] - True if triggered by the user clicking Save.
  */
 export function saveGame(isManual = false) {
@@ -32,7 +34,7 @@ export function saveGame(isManual = false) {
         return;
     }
     const saveData = {
-        version: 3,
+        version: SAVE_VERSION,
         gold: state.gold,
         units: state.units,
         assignments: state.assignments,
@@ -48,58 +50,90 @@ export function saveGame(isManual = false) {
     }
 }
 
+function isRecord(value) {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function isNonnegativeInteger(value) {
+    return Number.isSafeInteger(value) && value >= 0;
+}
+
+// Validate the entire roster before completed adventures are removed or paid.
+function parseSave(raw) {
+    const data = JSON.parse(raw);
+    if (!isRecord(data)) throw new Error("Invalid save data.");
+    const { version = 1, gold, lastSaveTime, units, assignments = {}, activeAdventures = [] } = data;
+    if (![1, 2, SAVE_VERSION].includes(version)) throw new Error("Unsupported save version.");
+    if (!Number.isFinite(gold) || gold < 0 || (version === SAVE_VERSION && !isNonnegativeInteger(lastSaveTime))) {
+        throw new Error("Invalid gold or save time.");
+    }
+    if (!isRecord(units) || !isRecord(assignments) || !Array.isArray(activeAdventures)) {
+        throw new Error("Invalid saved roster.");
+    }
+
+    const { camp_tasks: camp = {} } = assignments;
+    if (!isRecord(camp) || Object.keys(assignments).some(job => job !== 'camp_tasks') ||
+        Object.keys(units).some(id => !Object.hasOwn(state.unitDefinitions, id))) {
+        throw new Error("Unknown job or unit.");
+    }
+    const remaining = {};
+    for (const id of Object.keys(state.unitDefinitions)) {
+        const unit = units[id] === undefined ? { count: 0 } : units[id];
+        if (!isRecord(unit) || !isNonnegativeInteger(unit.count)) throw new Error("Invalid unit count.");
+        const price = calculateNextCost(id, unit.count);
+        const { cost = price } = unit;
+        if (!Number.isFinite(price) || !Number.isFinite(cost) || cost < 0) {
+            throw new Error("Invalid recruitment cost.");
+        }
+        unit.cost = unit.count > 0 ? Math.max(cost, price) : price;
+        units[id] = unit;
+        remaining[id] = unit.count;
+        if (camp[id] === undefined) camp[id] = 0;
+    }
+
+    function reserve(group) {
+        for (const [id, count] of Object.entries(group)) {
+            if (!Object.hasOwn(remaining, id) || !isNonnegativeInteger(count) || count > remaining[id]) {
+                throw new Error("Invalid unit assignment.");
+            }
+            remaining[id] -= count;
+        }
+    }
+    reserve(camp);
+    for (const adventure of activeAdventures) {
+        if (!isRecord(adventure) || typeof adventure.type !== 'string' ||
+            !Object.hasOwn(state.adventureDefinitions, adventure.type) ||
+            !isNonnegativeInteger(adventure.departureTime) ||
+            !Number.isSafeInteger(adventure.duration) || adventure.duration <= 0 ||
+            !isNonnegativeInteger(adventure.reward) || !isRecord(adventure.units) ||
+            !Object.values(adventure.units).some(count => count > 0)) {
+            throw new Error("Invalid saved adventure.");
+        }
+        reserve(adventure.units);
+    }
+    return { version, gold, lastSaveTime, units, assignments: { camp_tasks: camp }, activeAdventures };
+}
+
 /**
  * Loads the game state from localStorage, handles backward compatibility,
- * calculates offline progress (for v3+ saves), and initializes the game state.
+ * calculates offline progress for the current format, and initializes the game state.
  * @returns {boolean} - True if a save was loaded, false otherwise (new game started).
  */
 export function loadGame() {
     try {
         const savedDataString = localStorage.getItem(state.SAVE_KEY);
         if (savedDataString !== null) {
-            const loadedData = JSON.parse(savedDataString);
-            let canCalculateOffline = false;
-            const saveVersion = loadedData.version || 1;
-            const lastSaveTime = loadedData.lastSaveTime;
-
-            if (saveVersion >= 3 && lastSaveTime) {
-                canCalculateOffline = true;
-            } else {
-                addLogMessage(`Loading older save format (v${saveVersion}). Offline progress skipped this time.`);
+            const loadedData = parseSave(savedDataString);
+            const { version, lastSaveTime } = loadedData;
+            const canCalculateOffline = version === SAVE_VERSION;
+            if (!canCalculateOffline) {
+                addLogMessage(`Loading older save format (v${version}). Offline progress skipped this time.`);
             }
 
-            let currentGold = loadedData.gold !== undefined ? loadedData.gold : 10;
-            const loadedUnits = loadedData.units || {};
-            const loadedAssignments = loadedData.assignments || {};
-            let currentActiveAdventures = loadedData.activeAdventures || [];
-
-            // Process Units State
-            const tempUnits = {};
-            Object.keys(state.unitDefinitions).forEach(id => {
-                const definition = state.unitDefinitions[id];
-                tempUnits[id] = loadedUnits[id] || { count: 0, cost: definition.baseCost };
-                 // Recalculate cost based on count to ensure consistency
-                if (tempUnits[id].count > 0) {
-                     const currentCountForCostCalc = tempUnits[id].count;
-                     const definitionForCostCalc = state.unitDefinitions[id];
-                     const baseCostForCostCalc = definitionForCostCalc.baseCost;
-                     const costMultiplier = 1.15;
-                     const calculatedCost = Math.ceil(baseCostForCostCalc * Math.pow(costMultiplier, Math.max(0, currentCountForCostCalc)));
-                     tempUnits[id].cost = Math.max(tempUnits[id].cost || definition.baseCost, calculatedCost);
-                 } else { tempUnits[id].cost = definition.baseCost; }
-            });
-            state.setUnits(tempUnits);
-
-            // Process Assignments State
-            const tempAssignments = { camp_tasks: {} };
-            for (const jobId in tempAssignments) {
-                for (const unitId in state.unitDefinitions) {
-                    const assignedCount = loadedAssignments[jobId]?.[unitId] || 0;
-                    const totalOwned = tempUnits[unitId]?.count || 0;
-                    tempAssignments[jobId][unitId] = Math.min(assignedCount, totalOwned);
-                }
-            }
-            state.setAssignments(tempAssignments);
+            let currentGold = loadedData.gold;
+            let currentActiveAdventures = loadedData.activeAdventures;
+            state.setUnits(loadedData.units);
+            state.setAssignments(loadedData.assignments);
 
             const currentTime = Date.now();
             // Calculate Offline Progress (if applicable)
@@ -142,7 +176,6 @@ export function loadGame() {
             resetIncomeClock(currentTime);
             state.setGold(currentGold);
             state.setActiveAdventures(currentActiveAdventures);
-            validateAssignments(); // Final validation
 
             saveBlocked = false;
             addLogMessage("Game progress loaded.");
@@ -178,48 +211,6 @@ export function initializeDefaultState() {
     state.setSaveTimer(0);
     clearTimeout(state.purchaseSaveTimeout);
     state.setPurchaseSaveTimeout(null);
-}
-
-/**
- * Validates loaded assignments against total unit counts and corrects if necessary.
- */
-function validateAssignments() {
-    let totalAssigned = {};
-    for (const jobId in state.assignments) {
-        for (const unitId in state.assignments[jobId]) {
-            totalAssigned[unitId] = (totalAssigned[unitId] || 0) + state.assignments[jobId][unitId];
-        }
-    }
-    state.activeAdventures.forEach(adv => {
-        for (const unitId in adv.units) {
-            totalAssigned[unitId] = (totalAssigned[unitId] || 0) + adv.units[unitId];
-        }
-    });
-
-    let corrected = false;
-    for (const unitId in state.units) {
-        const totalOwned = state.units[unitId].count;
-        if ((totalAssigned[unitId] || 0) > totalOwned) {
-            console.warn(`Correcting assignments for ${unitId}: ${totalAssigned[unitId]} assigned > ${totalOwned} owned.`);
-            corrected = true;
-            for (const jobId in state.assignments) { // Reset jobs
-                if (state.assignments[jobId]) state.assignments[jobId][unitId] = 0;
-            }
-            const adventuresToKeep = []; // Remove from adventures
-            state.activeAdventures.forEach(adv => {
-                if (adv.units && adv.units[unitId]) {
-                    console.warn(`Removing ${unitId} from active adventure ${adv.id}.`);
-                    delete adv.units[unitId];
-                }
-                adventuresToKeep.push(adv);
-            });
-            state.setActiveAdventures(adventuresToKeep);
-        }
-    }
-    if (corrected) {
-        addLogMessage("Warning: Corrected unit assignments/adventures due to data inconsistencies.");
-        updateUI();
-    }
 }
 
 /**
