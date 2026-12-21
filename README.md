@@ -1,17 +1,27 @@
-# Medieval Idle Adventures (v0.5 - Vanilla JS)
+# Medieval Idle Adventures
 
-A simple web-based idle game built with HTML, CSS, and Vanilla JavaScript using ES Modules. Recruit units, assign them to tasks, or send them on adventures to earn gold.
-
-**Live Demo:** https://ericpker.github.io/medieval-idle-adventures/
+Build up a camp, hire crews and earn gold between visits. [Play in a browser](https://ericpker.github.io/medieval-idle-adventures/).
 
 ## How to Play
 
-*   **Goal:** Earn Gold by recruiting units and utilizing them effectively.
-*   **Recruitment:** Buy units (Thieves, Soldiers, Mages) using Gold. Each subsequent unit of the same type costs more.
-*   **Assignments:** Assign idle units to "Camp Tasks" to generate passive Gold Per Second (GPS).
-*   **Adventures:** Send idle units on timed adventures ("Minor Loot Run", "Guard Caravan"). Units are unavailable during the adventure but return with a lump-sum Gold reward upon completion.
-*   **Saving:** Progress is saved automatically to your browser's `localStorage` periodically, after actions, and when closing the tab (best effort). Manual Save/New Game buttons are available.
-*   **Offline Progress:** When you load the game, it calculates earnings from jobs and completed adventures that occurred while the game was closed (requires save format v3, older saves load but skip this calculation until saved again).
+Start with 10 gold. Recruit a Thief and choose **Assign all idle** at camp. After 24 seconds of camp work you can afford a second Thief. Send that Thief on **Minor Loot Run** and leave the first at camp. A minute later you should have 115 gold.
+
+- **Recruit** buys one unit. **Buy all** shows how many of that type you can afford and the total price. Each successive recruit costs 15% more than the base price compounded per unit owned, rounded up at each purchase.
+- **Assign all idle** puts every available unit to work at camp. **Unassign all** returns only camp workers to idle. The individual + and − controls still work.
+- The **Market Stall** needs a Thief and a Soldier. It earns 6 gold per second. The **Watchtower** needs two Soldiers and a Mage and earns 32. Release the full crew when you need them elsewhere.
+- **Max** fills one unit type for an adventure. **Clear** removes that type. Compare the rewards, then choose **Start Adventure** for your selection or **Send all idle** for every available unit. The second button sends immediately, even if you entered a smaller selection. Neither button takes anyone already working or away.
+
+Open **More recruits** for Rangers, Healers and Knights. **Longer adventures** pay the following bonuses over the camp wages each traveler would earn during the trip. They earn the payout once, on return.
+
+| Adventure | Time away | +50% | +20% |
+| --- | --- | --- | --- |
+| Greenwood Trail | 5 minutes | Rangers and Thieves | All others |
+| Deliver Remedies | 15 minutes | Healers and Mages | All others |
+| Royal Escort | 60 minutes | Knights and Soldiers | All others |
+
+## Saving and recovery
+
+The browser stores progress in local storage. The game saves periodically, shortly after actions and when leaving the tab where possible. Choose **Save Game** before closing. Returning restores job income and pays completed adventures once. Saves older than v3 resume offline earnings after their first successful save. Older builds may refuse saves that use the new crews, recruits or adventures. Reopen the current version to keep playing.
 
 If storage is unavailable or a save is damaged or from a newer version, you can play temporarily. Saving stays disabled to protect the original progress. Restore storage access or open a compatible game version and reload to retry. Choosing **New Game** and confirming erases the old save. If a write fails during normal play, autosave will retry.
 
@@ -35,11 +45,16 @@ You must serve the files using a local web server:
 
 ## Save and offline reward tests
 
-Run `node test/saveLoad.test.mjs` with Node.js 22.7 or newer. The tests use a fixed clock and in-memory saves. They do not access your browser profile.
+Run both suites with Node.js 22.7 or newer. They use a controlled clock and in-memory saves.
+
+```sh
+node test/roads.test.mjs
+node test/saveLoad.test.mjs
+```
 
 ## Browser checks
 
-[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`). The browser check runs a temporary loopback server and fresh browser profiles. It exercises legacy saves, camp income, delayed ticks and completed adventures with a controlled clock. It also checks that temporary play and reload preserve the original save after a storage read failure or an unsupported format.
+[GitHub Actions](.github/workflows/checks.yml) runs on pushes to `main`, pull requests and manual requests. Automatic runs skip changes limited to Markdown files (`*.md`). The browser check runs a temporary loopback server and fresh browser profiles. It exercises older saves, bulk purchases, active crews, reward previews and short and long trips with a controlled clock. It also checks that temporary play and reload preserve the original save after a storage read failure or an unsupported format.
 
 To run the browser check locally from the repository root with Node 26 LTS and Google Chrome installed, use the following commands.
 

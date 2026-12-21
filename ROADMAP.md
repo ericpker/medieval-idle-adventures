@@ -2,6 +2,15 @@
 
 Keep existing saves usable and rewards predictable before expanding gameplay or changing frameworks. Use disposable browser profiles and synthetic saves for every check.
 
+## Gold and crews
+
+Keep gold accumulation and quick assignments at the center of this game. A separate guild RPG is outside this roadmap. All current adventures return every traveler.
+
+- [x] Add a live price and quantity for buying all affordable units of a single type. Preserve the individual controls and the saved starting price.
+- [x] Move idle units to camp or an adventure in one action. Allow a mass return from camp. Preview manual and full-party rewards.
+- [x] Add three recruits, two staffed jobs and three longer trips. Protect existing saves, offline earnings and crews already at work.
+- [ ] Verify the new [browser checks](test/browser.mjs) at phone and desktop widths on the published revision. Confirm the second purchase, crew release, selected reward and long-trip controls.
+
 ## Automated checks
 
 - [x] Run the [Node tests](README.md#save-and-offline-reward-tests) for new and legacy saves, delayed income, one-time adventure rewards, recruitment, adventure selection and recovery after storage errors.
