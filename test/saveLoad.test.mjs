@@ -149,6 +149,20 @@ for (const [problem, change] of [
     ['an invalid timestamp', save => { save.lastSaveTime = null; }],
     ['a fractional unit count', save => { save.units.thief.count = 3.5; }],
     ['a negative assignment', save => { save.assignments.camp_tasks.thief = -1; }],
+    ['an unknown job', save => { save.assignments.quarry = {}; }],
+    ['an incomplete crew', save => {
+        save.units.soldier = { count: 2 };
+        save.assignments.watchtower = { soldier: 2 };
+    }],
+    ['an extra crew member', save => {
+        save.units.soldier = { count: 3 };
+        save.units.mage = { count: 1 };
+        save.assignments.watchtower = { soldier: 3, mage: 1 };
+    }],
+    ['a crew sharing a returning adventurer', save => {
+        save.units.soldier = { count: 1 };
+        save.assignments.market_stall = { thief: 1, soldier: 1 };
+    }],
     ['a missing payout', save => { delete save.activeAdventures[0].reward; }],
     ['an invalid pending adventure', save => { save.activeAdventures[1].units = {}; }],
     ['a double-booked returning thief', save => { save.units.thief.count = 2; }],
@@ -182,6 +196,26 @@ for (const elapsed of [10_000, 1_000, 500]) {
         assert.equal(state.gold, expected);
     });
 }
+
+test('both crews earn alongside camp and a returning adventure across a v3 reload', () => {
+    seed(3, 10_000);
+    const data = JSON.parse(localStorage.getItem(state.SAVE_KEY));
+    data.units = { thief: { count: 4 }, soldier: { count: 3 }, mage: { count: 1 } };
+    data.assignments.market_stall = { thief: 1, soldier: 1 };
+    data.assignments.watchtower = { soldier: 2, mage: 1 };
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify(data));
+    assert.equal(loadGame(), true);
+    assert.equal(calculations.calculateCurrentGPS(), 38.5);
+    assert.equal(state.gold, 20 + 10 * 38.5 + 85);
+    assert.equal(state.activeAdventures.length, 1);
+    assert.equal(calculations.getIdleUnits().thief, 1);
+    saveGame();
+    assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).version, 3);
+    assert.equal(loadGame(), true);
+    assert.deepEqual(state.assignments.market_stall, data.assignments.market_stall);
+    assert.deepEqual(state.assignments.watchtower, data.assignments.watchtower);
+    assert.equal(state.gold, 20 + 10 * 38.5 + 85);
+});
 
 test('delayed and queued ticks settle camp and completed adventures exactly once', async t => {
     let tick;

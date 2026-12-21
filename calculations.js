@@ -1,4 +1,5 @@
 import * as state from './state.js';
+import { isCompleteCrew, jobDefinitions } from './jobs.js';
 
 /**
  * Calculate total cost for the next unit of a specific type.
@@ -62,7 +63,6 @@ export function getIdleUnits() {
  */
 export function calculateCurrentGPS() {
     let currentGPS = 0;
-    // Currently only 'camp_tasks' provides GPS
     const campTaskAssignments = state.assignments.camp_tasks || {};
     for (const unitId in campTaskAssignments) {
         const count = campTaskAssignments[unitId] || 0;
@@ -70,6 +70,9 @@ export function calculateCurrentGPS() {
         if (count > 0 && definition) {
             currentGPS += count * definition.gps;
         }
+    }
+    for (const [jobId, job] of Object.entries(jobDefinitions)) {
+        if (isCompleteCrew(jobId, state.assignments[jobId])) currentGPS += job.gps;
     }
     return currentGPS;
 }
