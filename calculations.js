@@ -57,6 +57,12 @@ export function getIdleUnits() {
     return idle;
 }
 
+export function canStaffJob(jobId, idle = getIdleUnits()) {
+    if (typeof jobId !== 'string' || !Object.hasOwn(jobDefinitions, jobId)) return false;
+    if (Object.hasOwn(state.assignments, jobId)) return false;
+    return Object.entries(jobDefinitions[jobId].crew).every(([id, count]) => idle[id] >= count);
+}
+
 /**
  * Calculate the current Gold Per Second based *only* on units assigned to Jobs.
  * @returns {number} - The calculated GPS value.
