@@ -24,9 +24,13 @@ export function updateResourceDisplay() {
 function updateRecruitButtons() {
     for (const button of document.querySelectorAll('.recruit-button')) {
         const id = button.dataset.unitId;
-        const cost = state.units[id]?.cost ?? state.unitDefinitions[id].baseCost;
-        const disabled = state.gold < cost;
-        if (button.disabled !== disabled) button.disabled = disabled;
+        const bulk = button.dataset.action === 'buy-all';
+        const { count, cost } = calculations.recruitmentQuote(id, bulk ? Infinity : 1);
+        if (button.disabled !== !count) button.disabled = !count;
+        if (bulk) {
+            const label = count ? `Buy all (${count})\n${cost.toLocaleString()} gold` : 'Buy all';
+            if (button.textContent !== label) button.textContent = label;
+        }
     }
 }
 
@@ -55,7 +59,10 @@ export function updateUnitList() {
                  <div style="font-size:0.8em; font-style:italic; color:#777;">GPS (Camp Tasks): ${definition.gps.toFixed(1)}</div>
                  <div style="font-size:0.8em; font-style:italic; color:#777;">${definition.description}</div>
             </div>
-            <button class="recruit-button" id="${recruitButtonId}" data-unit-id="${unitId}">Recruit</button>
+            <div class="recruit-actions" role="group" aria-label="${definition.name} recruitment">
+                <button class="recruit-button" id="${recruitButtonId}" data-unit-id="${unitId}">Recruit</button>
+                <button class="recruit-button" id="buy-all-${unitId}-button" data-unit-id="${unitId}" data-action="buy-all">Buy all</button>
+            </div>
         `;
         unitListEl.appendChild(unitEl);
     }
@@ -68,12 +75,7 @@ export function updateUnitList() {
 
 /** Updates the display for job assignments (e.g., Camp Tasks). */
 export function updateJobList() {
-    const wasFocusedElement = document.activeElement;
-    const focusData = {
-        jobId: wasFocusedElement?.dataset.jobId,
-        unitId: wasFocusedElement?.dataset.unitId,
-        action: wasFocusedElement?.dataset.action
-    };
+    const focusId = document.activeElement?.dataset.jobId && document.activeElement.id;
 
     jobListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
@@ -81,7 +83,17 @@ export function updateJobList() {
     const jobId = 'camp_tasks'; // Only job currently
     const jobEl = document.createElement('div');
     jobEl.classList.add('job-assignment');
-    jobEl.innerHTML = `<h4>Camp Tasks (Provides Passive GPS)</h4>`;
+    const idleTotal = totalUnits(idleUnits);
+    const assignedTotal = totalUnits(state.assignments[jobId]);
+    jobEl.innerHTML = `
+        <h4>Camp Tasks (Provides Passive GPS)</h4>
+        <div class="assignment-controls camp-actions">
+            <button id="assign-all-camp-button" data-job-id="${jobId}" data-action="assign-all"
+                ${idleTotal ? '' : 'disabled'}>Assign all idle (${idleTotal})</button>
+            <button id="unassign-all-camp-button" data-job-id="${jobId}" data-action="unassign-all"
+                ${assignedTotal ? '' : 'disabled'}>Unassign all (${assignedTotal})</button>
+        </div>
+    `;
 
     for (const unitId in state.unitDefinitions) {
          if (state.units[unitId] && state.units[unitId].count > 0) {
@@ -104,10 +116,11 @@ export function updateJobList() {
     }
     jobListEl.appendChild(jobEl);
 
-     if (focusData.action && focusData.jobId && focusData.unitId) {
-         const buttonId = `${focusData.action}-${focusData.jobId}-${focusData.unitId}-button`;
-         document.getElementById(buttonId)?.focus();
-     }
+    if (focusId) document.getElementById(focusId)?.focus();
+}
+
+function totalUnits(units) {
+    return Object.values(units).reduce((sum, count) => sum + count, 0);
 }
 
 /** Updates the list of available adventures and unit selection inputs. Recreates inputs. */
@@ -127,6 +140,7 @@ export function updateAvailableAdventures() {
     availableAdventuresEl.innerHTML = '<h3>Available</h3>';
     const idleUnits = calculations.getIdleUnits();
 
+    const idleTotal = totalUnits(idleUnits);
     for (const advTypeId in state.adventureDefinitions) {
         const advDef = state.adventureDefinitions[advTypeId];
         const adventureEl = document.createElement('div');
@@ -140,11 +154,15 @@ export function updateAvailableAdventures() {
             <div class="adventure-unit-select">
                <p><strong>Select Units to Send (Max Idle):</strong></p>
             </div>
-            <button class="start-adventure-button" data-adventure-type-id="${advTypeId}">Start Adventure</button>
+            <div class="adventure-actions" role="group" aria-label="${advDef.name}">
+                <button class="start-adventure-button" data-adventure-type-id="${advTypeId}"
+                    ${idleTotal ? '' : 'disabled'}>Start Adventure</button>
+                <button class="send-all-button" id="send-all-${advTypeId}-button" data-action="send-all"
+                    ${idleTotal ? '' : 'disabled'}>Send all idle (${idleTotal})</button>
+            </div>
         `;
 
         const unitSelectEl = adventureEl.querySelector('.adventure-unit-select');
-        let canSendAny = false;
         let hasAnyUnitsForThis = false;
 
         for (const unitId in state.unitDefinitions) {
@@ -152,7 +170,6 @@ export function updateAvailableAdventures() {
                 hasAnyUnitsForThis = true;
                 const definition = state.unitDefinitions[unitId];
                 const idleCount = idleUnits[unitId] || 0;
-                if(idleCount > 0) canSendAny = true;
                 const inputId = `adventure-${advTypeId}-${unitId}-input`;
 
                 const valueKey = unitId + '_' + advTypeId;
@@ -161,8 +178,8 @@ export function updateAvailableAdventures() {
 
                 const unitInputEl = document.createElement('div');
                 unitInputEl.innerHTML = `
-                    <span>${definition.name} (Idle: ${idleCount}):</span>
-                    <input type="number" id="${inputId}" min="0" max="${idleCount}" value="${valueToSet}" data-unit-id="${unitId}" style="width: 50px;" />
+                    <label for="${inputId}">${definition.name} (Idle: ${idleCount})</label>
+                    <input type="number" id="${inputId}" min="0" max="${idleCount}" value="${valueToSet}" data-unit-id="${unitId}" />
                 `;
                 unitSelectEl.appendChild(unitInputEl);
             }
@@ -171,10 +188,6 @@ export function updateAvailableAdventures() {
              unitSelectEl.innerHTML += `<p><i>Recruit some units first!</i></p>`;
          }
 
-        const startButton = adventureEl.querySelector('.start-adventure-button');
-        if (!canSendAny) {
-            startButton.disabled = true;
-        }
         availableAdventuresEl.appendChild(adventureEl);
     }
 

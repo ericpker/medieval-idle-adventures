@@ -95,55 +95,48 @@ function attachListeners() {
 // --- Event Handler Functions (for delegation) ---
 
 function handleRecruitClick(event) {
-     if (event.target.matches('.recruit-button')) {
-         const unitId = event.target.dataset.unitId;
-         actions.recruitUnit(unitId);
-         ui.updateUI(); // Update UI after action
-     }
+    if (!event.target.matches('.recruit-button')) return;
+    const { unitId, action } = event.target.dataset;
+    if (action === 'buy-all') actions.recruitAll(unitId);
+    else actions.recruitUnit(unitId);
+    ui.updateUI();
 }
 
 function handleJobAssignClick(event) {
-     if (event.target.matches('.assignment-controls button')) {
-         const { jobId, unitId, action } = event.target.dataset;
-         if (action === 'assign') {
-             actions.assignUnitToJob(unitId, jobId, 1);
-         } else if (action === 'unassign') {
-             actions.unassignUnitFromJob(unitId, jobId, 1);
-         }
-         ui.updateUI(); // Update UI after action
-     }
+    if (!event.target.matches('.assignment-controls button')) return;
+    const { jobId, unitId, action } = event.target.dataset;
+    switch (action) {
+        case 'assign': actions.assignUnitToJob(unitId, jobId); break;
+        case 'unassign': actions.unassignUnitFromJob(unitId, jobId); break;
+        case 'assign-all': actions.assignAllToCamp(); break;
+        case 'unassign-all': actions.unassignAllFromCamp(); break;
+        default: return;
+    }
+    ui.updateUI();
 }
 
 function handleStartAdventureClick(event) {
-     if (event.target.matches('.start-adventure-button')) {
-          event.preventDefault();
-          const adventureTypeId = event.target.dataset.adventureTypeId;
-          const adventureDiv = event.target.closest('.adventure-details');
-          const inputs = adventureDiv.querySelectorAll('.adventure-unit-select input[type="number"]');
-          const unitsToSend = {};
-          let totalUnitsSelected = 0;
-
-          inputs.forEach(input => {
-              const count = parseInt(input.value, 10);
-              if (!isNaN(count) && count > 0) {
-                  const maxAllowed = parseInt(input.getAttribute('max') || '0', 10);
-                  const finalCount = Math.min(count, maxAllowed);
-                  if (finalCount > 0) {
-                       unitsToSend[input.dataset.unitId] = finalCount;
-                       totalUnitsSelected += finalCount;
-                  }
-              }
-          });
-
-          if (totalUnitsSelected > 0) {
-              if (actions.startAdventure(adventureTypeId, unitsToSend)) {
-                  inputs.forEach(input => { input.value = '0'; });
-                  ui.updateUI();
-              }
-          } else {
-              ui.addLogMessage("Please select at least one unit to send.");
-          }
-     }
+    if (!event.target.matches('.start-adventure-button, .send-all-button')) return;
+    event.preventDefault();
+    const card = event.target.closest('.adventure-details');
+    const inputs = card.querySelectorAll('.adventure-unit-select input[type="number"]');
+    const sendAll = event.target.dataset.action === 'send-all';
+    const adventureId = sendAll ? card.dataset.adventureTypeId : event.target.dataset.adventureTypeId;
+    const units = sendAll ? calculations.getIdleUnits() : {};
+    if (!sendAll) {
+        for (const input of inputs) {
+            const count = Math.min(parseInt(input.value, 10), Number(input.getAttribute('max')));
+            if (count > 0) units[input.dataset.unitId] = count;
+        }
+        if (Object.keys(units).length === 0) {
+            ui.addLogMessage("Please select at least one unit to send.");
+            return;
+        }
+    }
+    if (actions.startAdventure(adventureId, units)) {
+        inputs.forEach(input => { input.value = '0'; });
+        ui.updateUI();
+    }
 }
 
 /** Initializes the game */

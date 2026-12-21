@@ -290,8 +290,9 @@ test('camp income enables recruitment at the current price without another actio
     t.mock.method(globalThis, 'setTimeout', () => null);
     const thief = { dataset: { unitId: 'thief' }, disabled: true };
     const soldier = { dataset: { unitId: 'soldier' }, disabled: true };
+    const bulk = { dataset: { unitId: 'thief', action: 'buy-all' } };
     t.mock.method(document, 'querySelectorAll', selector =>
-        selector === '.recruit-button' ? [thief, soldier] : []);
+        selector === '.recruit-button' ? [thief, soldier, bulk] : []);
     await import('../game.js');
     localStorage.setItem(state.SAVE_KEY, JSON.stringify({
         version: 3, gold: 11, lastSaveTime: now,
@@ -304,15 +305,19 @@ test('camp income enables recruitment at the current price without another actio
     tick();
     assert.equal(state.gold, 11.5);
     assert.equal(thief.disabled, true);
+    assert.equal(bulk.disabled, true);
     Date.now.mock.mockImplementation(() => now + 2000);
     tick();
     assert.equal(state.gold, 12);
     assert.equal(thief.disabled, false);
+    assert.equal(bulk.disabled, false);
+    assert.match(bulk.textContent, /Buy all \(1\)\s+12 gold/);
     assert.equal(soldier.disabled, true);
     Date.now.mock.mockImplementation(() => now + 80_000);
     tick();
     assert.equal(state.gold, 51);
     assert.equal(soldier.disabled, false);
+    assert.match(bulk.textContent, /Buy all \(3\)\s+42 gold/);
 });
 
 test('denied storage starts a temporary game and protects unread progress', async t => {
@@ -411,6 +416,32 @@ test('successful adventure dispatch clears only that selection', async t => {
     loot.value = '1';
     click('minor_loot_run');
     assert.equal(state.activeAdventures.length, 2);
+});
+
+test('a send-all click uses the current idle roster and ignores a partial selection', async t => {
+    const available = element();
+    let start;
+    available.addEventListener = (event, fn) => { if (event === 'click') start = fn; };
+    const get = document.getElementById;
+    t.mock.method(document, 'getElementById', id => id === 'available-adventures' ? available : get(id));
+    globalThis.window = { addEventListener() {} };
+    t.mock.method(globalThis, 'setInterval', () => null);
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    await import('../game.js');
+    init();
+    state.units.thief.count = 4;
+    state.assignments.camp_tasks.thief = 1;
+    state.units.soldier.count = 1;
+    const input = { value: '1', dataset: { unitId: 'thief' }, getAttribute: () => '3' };
+    const card = { dataset: { adventureTypeId: 'minor_loot_run' }, querySelectorAll: () => [input] };
+    const click = () => start({ preventDefault() {}, target: {
+        matches: () => true, dataset: { action: 'send-all' }, closest: () => card,
+    }});
+    click();
+    assert.deepEqual(state.activeAdventures[0].units, { thief: 3, soldier: 1 });
+    assert.equal(input.value, '0');
+    click();
+    assert.equal(state.activeAdventures.length, 1);
 });
 
 test('saving between ticks refreshes the gold and recruitment controls', t => {

@@ -149,6 +149,7 @@ async function check(page, url) {
     const soldier = page.locator('#recruit-soldier-button');
     const thief = page.locator('#recruit-thief-button');
     const mage = page.locator('#recruit-mage-button');
+    const buySoldiers = page.locator('#buy-all-soldier-button');
     await thief.focus();
     for (let seconds = 1; seconds <= 8; seconds++) {
         await page.evaluate(now => {
@@ -157,6 +158,7 @@ async function check(page, url) {
         }, start + (151 + seconds) * 1000);
         await gold(42 + seconds);
         assert.equal(await soldier.isEnabled(), seconds === 8);
+        assert.equal(await buySoldiers.isEnabled(), seconds === 8);
         assert.equal(await thief.isEnabled(), true);
         assert.equal(await mage.isDisabled(), true);
         assert.equal(await thief.evaluate(el => el === document.activeElement), true);
@@ -164,6 +166,7 @@ async function check(page, url) {
     await soldier.click();
     await gold(0);
     assert.equal(await soldier.isDisabled(), true);
+    assert.equal(await buySoldiers.isDisabled(), true);
     assert.equal(await thief.isDisabled(), true);
     assert.equal(await page.locator('.unit').filter({ has: soldier })
         .locator('.unit-count').textContent(), '1');
@@ -189,6 +192,42 @@ async function check(page, url) {
     await loot.fill('1');
     await startLoot.click();
     assert.equal(await page.locator('.active-adventure-display').count(), 2);
+
+    // Two thieves are already away. Spend only the next three rounded prices.
+    const buy = page.locator('#buy-all-thief-button');
+    const camp = page.locator('#assign-all-camp-button');
+    const release = page.locator('#unassign-all-camp-button');
+    const send = page.locator('#send-all-guard_caravan-button');
+    assert.match(await buy.textContent(), /Buy all \(3\)\s+48 gold/);
+    await buy.click();
+    await gold(10);
+    assert.equal(await buy.isDisabled(), true);
+    assert.equal(await release.isDisabled(), true);
+    await camp.click();
+    assert.equal(await page.textContent('#gps-count'), '4.5');
+    assert.equal(await camp.isDisabled(), true);
+    assert.equal(await send.isDisabled(), true);
+    await release.click();
+    assert.equal(await page.textContent('#gps-count'), '0.0');
+    await page.click('#assign-camp_tasks-thief-button');
+    await caravan.fill('1');
+    assert.equal(await send.textContent(), 'Send all idle (3)');
+    await send.click();
+    assert.equal(await send.isDisabled(), true);
+    assert.equal(await caravan.inputValue(), '0');
+    await page.click('#save-button');
+    const bulk = JSON.parse(await savedGame());
+    assert.deepEqual(bulk.activeAdventures.map(a => a.units),
+        [{ thief: 1 }, { thief: 1 }, { thief: 2, soldier: 1 }]);
+    assert.equal(bulk.assignments.camp_tasks.thief, 1);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.evaluate(now => {
+        Date.now = () => now;
+        window.reviewTick();
+    }, start + 277_000);
+    await gold(210); // Original 10, 30 from camp, two 85-gold returns.
+    assert.equal(await send.textContent(), 'Send all idle (2)');
+    assert.equal(await send.isEnabled(), true);
 }
 
 let browser;

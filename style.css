@@ -82,7 +82,31 @@ h4 {
     border-bottom: none;
 }
 
+.recruit-actions, .camp-actions, .adventure-actions {
+    display: flex;
+    align-items: stretch;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.recruit-actions {
+    flex-shrink: 0;
+}
+
+.recruit-actions button, .adventure-actions button, .assignment-controls button {
+    min-height: 42px;
+}
+
+.recruit-actions [data-action="buy-all"] {
+    white-space: pre-line;
+    min-width: 7em;
+    max-width: 11em;
+    overflow-wrap: anywhere;
+}
+
 .unit-info {
+    min-width: 0;
+    overflow-wrap: anywhere;
     flex-grow: 1;
     margin-right: 10px;
 }
@@ -146,7 +170,7 @@ h4 {
 }
 
 .assignment-controls {
-    margin-bottom: 5px; /* Space between unit rows in a job */
+    margin-bottom: 8px;
 }
 
 .assignment-controls span {
@@ -156,8 +180,8 @@ h4 {
 }
 
 .assignment-controls button {
-    margin: 0 2px;
-    padding: 2px 6px;
+    margin: 0;
+    padding: 4px 9px;
     font-size: 0.9em;
     cursor: pointer;
 }
@@ -179,22 +203,27 @@ h4 {
     margin-bottom: 4px;
 }
 
-.adventure-unit-select span {
+.adventure-unit-select label {
     display: inline-block;
     min-width: 160px; /* Align unit names + idle count */
     margin-right: 10px;
 }
 
 .adventure-unit-select input[type="number"] {
-     width: 50px;
+     width: 66px;
+     min-height: 32px;
      padding: 3px;
      border: 1px solid #c8a064;
      background-color: #f8f4e8;
      font-family: inherit;
 }
 
-.start-adventure-button {
-     padding: 8px 15px;
+.adventure-actions {
+    margin-top: 10px;
+}
+
+.start-adventure-button, .send-all-button {
+    padding: 8px 15px;
     background-color: #4682b4; /* Steel blue */
     color: #f0e8d8;
     border: none;
@@ -202,14 +231,65 @@ h4 {
     cursor: pointer;
     font-family: inherit;
     transition: background-color 0.2s ease;
-    margin-top: 10px;
 }
-.start-adventure-button:hover:not(:disabled) {
+.start-adventure-button:hover:not(:disabled), .send-all-button:hover:not(:disabled) {
      background-color: #5a9bd8;
 }
-.start-adventure-button:disabled {
+.start-adventure-button:disabled, .send-all-button:disabled, .assignment-controls button:disabled {
     background-color: #a9a9a9;
     cursor: not-allowed;
+}
+
+@media (max-width: 560px) {
+    body {
+        margin: 4px;
+        padding: 8px;
+    }
+
+    .unit {
+        display: block;
+    }
+
+    .recruit-actions {
+        margin-top: 8px;
+    }
+
+    .recruit-actions button, .camp-actions button, .adventure-actions button {
+        flex: 1 1 7em;
+        max-width: none;
+        padding: 8px;
+        font-size: 1em;
+    }
+
+    .assignment-controls {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 6px;
+    }
+
+    .assignment-controls span {
+        min-width: auto;
+    }
+
+    .assignment-controls span:first-child {
+        flex-basis: 100%;
+    }
+
+    .adventure-unit-select > div {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+    }
+
+    .adventure-unit-select label {
+        min-width: 0;
+        flex: 1;
+    }
+
+    .adventure-unit-select input[type="number"] {
+        font-size: 1em;
+    }
 }
 
 .active-adventure-display .progress-bar {
