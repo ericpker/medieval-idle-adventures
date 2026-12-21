@@ -237,6 +237,53 @@ async function check(page, url) {
     await gold(210); // Original 10, 30 from camp, two 85-gold returns.
     assert.equal(await send.textContent(), 'Send all idle (2)');
     assert.equal(await send.isEnabled(), true);
+    await checkExpansion(page, start, savedGame);
+}
+
+async function checkExpansion(page, start, savedGame) {
+    const advance = seconds => page.evaluate(now => {
+        Date.now = () => now;
+        window.reviewTick();
+    }, start + seconds * 1000);
+    // The caravan returns for 260 and the remaining camp worker earns 21,000.
+    await advance(42_277);
+    await page.click('#save-button');
+    assert.equal(JSON.parse(await savedGame()).gold, 21_470);
+    assert.equal(await page.isDisabled('#staff-watchtower'), true);
+    await page.click('#recruit-soldier-button');
+    await page.click('#recruit-soldier-button');
+    await page.click('#recruit-mage-button');
+    await page.click('#staff-market_stall');
+    await page.click('#staff-watchtower');
+    await page.click('#assign-all-camp-button');
+    assert.equal(await page.textContent('#gps-count'), '40.0');
+
+    await page.click('#more-recruits summary');
+    for (const id of ['ranger', 'healer', 'knight']) {
+        await page.click('#recruit-' + id + '-button');
+        assert.equal(await page.isVisible('#recruit-' + id + '-button'), true);
+    }
+    assert.equal(await page.textContent('#gold-count'), '95');
+    await page.click('#more-adventures summary');
+    for (const [route, id] of [['greenwood_trail', 'ranger'], ['deliver_remedies', 'healer']]) {
+        await page.click('#max-' + route + '-' + id);
+        await page.click('button[data-adventure-type-id="' + route + '"]');
+    }
+    await page.click('#send-all-royal_escort-button');
+    assert.equal(await page.isDisabled('#send-all-royal_escort-button'), true);
+    assert.equal(await page.locator('.active-adventure-display').count(), 3);
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await advance(42_577);
+    assert.equal(await page.locator('.active-adventure-display').count(), 2);
+    await advance(45_877);
+    await advance(45_877);
+    await page.click('#save-button');
+    const saved = JSON.parse(await savedGame());
+    assert.equal(saved.gold, 95 + 40 * 3600 + 24_750 + 297_000 + 4_860_000);
+    assert.deepEqual(saved.activeAdventures, []);
+    await page.click('#release-market_stall');
+    await page.click('#release-watchtower');
+    assert.equal(await page.textContent('#gps-count'), '2.0');
 }
 
 let browser;

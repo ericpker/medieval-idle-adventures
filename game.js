@@ -32,7 +32,7 @@ function gameTick() {
             state.setGold(state.gold + adv.reward);
             const unitSummary = Object.entries(adv.units)
                                      .filter(([, count]) => count > 0)
-                                     .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
+                                     .map(([id, count]) => `${count} ${state.unitDefinitions[id].name}`)
                                      .join(', ');
             const advName = state.adventureDefinitions[adv.type]?.name || adv.type;
              ui.addLogMessage(`Adventure "${advName}" completed! Units (${unitSummary || 'None'}) returned with ${adv.reward.toLocaleString()} gold.`);
@@ -116,6 +116,8 @@ function handleJobAssignClick(event) {
         case 'unassign': actions.unassignUnitFromJob(unitId, jobId); break;
         case 'assign-all': actions.assignAllToCamp(); break;
         case 'unassign-all': actions.unassignAllFromCamp(); break;
+        case 'staff': actions.staffJob(jobId); break;
+        case 'release': actions.releaseJob(jobId); break;
         default: return;
     }
     ui.updateUI();
@@ -147,7 +149,7 @@ function handleStartAdventureClick(event) {
 
 /** Initializes the game */
 function initGame() {
-    console.log("Initializing Medieval Idle Adventures v0.4..."); // Add version to log
+    console.log("Initializing Medieval Idle Adventures...");
     attachListeners(); // Attach static and delegated listeners
 
     if (!saveLoad.loadGame()) {

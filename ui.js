@@ -1,5 +1,6 @@
 import * as state from './state.js';
 import * as calculations from './calculations.js';
+import { jobDefinitions } from './jobs.js';
 
 // --- DOM Elements ---
 const goldCountEl = document.getElementById('gold-count');
@@ -34,11 +35,21 @@ function updateRecruitButtons() {
     }
 }
 
+// Keep later options within reach without pushing the original controls down the page.
+function moreOptions(id, label) {
+    const details = document.createElement('details');
+    details.id = id;
+    details.open = document.getElementById(id)?.open ?? false;
+    details.innerHTML = `<summary>${label}</summary>`;
+    return details;
+}
+
 /** Updates the list of recruitable units showing counts, cost, etc. */
 export function updateUnitList() {
     const wasFocusedElement = document.activeElement;
     const focusId = wasFocusedElement?.id;
 
+    const more = moreOptions('more-recruits', 'More recruits · Ranger, Healer and Knight');
     unitListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
 
@@ -64,8 +75,9 @@ export function updateUnitList() {
                 <button class="recruit-button" id="buy-all-${unitId}-button" data-unit-id="${unitId}" data-action="buy-all">Buy all</button>
             </div>
         `;
-        unitListEl.appendChild(unitEl);
+        (definition.advanced ? more : unitListEl).appendChild(unitEl);
     }
+    unitListEl.appendChild(more);
     updateRecruitButtons();
 
     if (focusId && document.getElementById(focusId)) {
@@ -80,7 +92,7 @@ export function updateJobList() {
     jobListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
 
-    const jobId = 'camp_tasks'; // Only job currently
+    const jobId = 'camp_tasks';
     const jobEl = document.createElement('div');
     jobEl.classList.add('job-assignment');
     const idleTotal = totalUnits(idleUnits);
@@ -115,6 +127,26 @@ export function updateJobList() {
          }
     }
     jobListEl.appendChild(jobEl);
+
+    for (const [id, job] of Object.entries(jobDefinitions)) {
+        const crew = Object.entries(job.crew)
+            .map(([unitId, count]) => `${count} × ${state.unitDefinitions[unitId].name}`).join(' + ');
+        const active = Boolean(state.assignments[id]);
+        const action = active ? 'release' : 'staff';
+        const row = document.createElement('div');
+        row.classList.add('job-assignment', 'crew-job');
+        row.innerHTML = `
+            <div>
+                <h4>${job.name} · ${job.gps} gold/s</h4>
+                <span>${active ? 'Working' : 'Needs idle crew'} · ${crew}</span>
+            </div>
+            <div class="assignment-controls">
+                <button id="${action}-${id}" data-job-id="${id}" data-action="${action}"
+                    aria-label="${active ? 'Release' : 'Staff'} ${job.name} crew"
+                    ${active || calculations.canStaffJob(id, idleUnits) ? '' : 'disabled'}>${active ? 'Release crew' : 'Staff crew'}</button>
+            </div>`;
+        jobListEl.appendChild(row);
+    }
 
     if (focusId) document.getElementById(focusId)?.focus();
 }
@@ -159,6 +191,7 @@ export function updateAvailableAdventures() {
         inputValues[input.dataset.unitId + '_' + input.closest('.adventure-details')?.dataset.adventureTypeId] = input.value;
     });
 
+    const more = moreOptions('more-adventures', 'Longer adventures · 5, 15 and 60 minutes');
     availableAdventuresEl.innerHTML = '<h3>Available</h3>';
     const idleUnits = calculations.getIdleUnits();
 
@@ -172,7 +205,7 @@ export function updateAvailableAdventures() {
         adventureEl.innerHTML = `
             <h4>${advDef.name}</h4>
             <p>${advDef.description}</p>
-            <p>Duration: ${advDef.duration / 1000} seconds</p>
+            <p>Duration: ${advDef.advanced ? `${advDef.duration / 60000} minutes` : `${advDef.duration / 1000} seconds`}</p>
             <div class="adventure-unit-select">
                <p><strong>Select Units to Send (Max Idle):</strong></p>
             </div>
@@ -217,8 +250,9 @@ export function updateAvailableAdventures() {
          }
 
         updateSelection(adventureEl);
-        availableAdventuresEl.appendChild(adventureEl);
+        (advDef.advanced ? more : availableAdventuresEl).appendChild(adventureEl);
     }
+    availableAdventuresEl.appendChild(more);
 
     if (focusData.isInput && focusData.advType && focusData.unitId) {
         const inputId = `adventure-${focusData.advType}-${focusData.unitId}-input`;
@@ -247,7 +281,7 @@ export function updateActiveAdventures() {
 
             const unitSummary = Object.entries(adv.units)
                                      .filter(([, count]) => count > 0)
-                                     .map(([id, count]) => `${count} ${state.units[id]?.name || id}`)
+                                     .map(([id, count]) => `${count} ${state.unitDefinitions[id].name}`)
                                      .join(', ');
 
             const activeEl = document.createElement('div');

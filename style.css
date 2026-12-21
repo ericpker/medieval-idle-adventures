@@ -186,6 +186,43 @@ h4 {
     cursor: pointer;
 }
 
+.crew-job {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.crew-job h4 {
+    margin-bottom: 4px;
+}
+
+.crew-job span {
+    font-size: 0.95em;
+}
+
+.crew-job .assignment-controls {
+    margin: 0;
+}
+
+details {
+    margin-top: 10px;
+}
+
+summary {
+    color: #6b3e2e;
+    font-weight: bold;
+    cursor: pointer;
+    padding: 12px;
+    background-color: #f0e8d8;
+    border-radius: 4px;
+}
+
+details[open] summary {
+    margin-bottom: 8px;
+}
+
 /* Adventures */
 .adventure-details, .active-adventure-display {
     border-bottom: 1px dashed #c8a064;
