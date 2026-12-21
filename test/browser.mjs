@@ -11,7 +11,7 @@ let server;
 async function medievalServer() {
     const files = new Map();
     for (const name of ['index.html', 'icon.svg', 'style.css', 'game.js', 'state.js', 'actions.js',
-                        'calculations.js', 'saveLoad.js', 'ui.js']) {
+                        'calculations.js', 'jobs.js', 'saveLoad.js', 'ui.js']) {
         const file = join(root, name);
         assert.equal(await realpath(file), file, 'Unexpected symlink');
         files.set('/' + name, await readFile(file));

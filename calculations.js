@@ -1,4 +1,5 @@
 import * as state from './state.js';
+import { isCompleteCrew, jobDefinitions } from './jobs.js';
 
 /**
  * Calculate total cost for the next unit of a specific type.
@@ -56,13 +57,18 @@ export function getIdleUnits() {
     return idle;
 }
 
+export function canStaffJob(jobId, idle = getIdleUnits()) {
+    if (typeof jobId !== 'string' || !Object.hasOwn(jobDefinitions, jobId)) return false;
+    if (Object.hasOwn(state.assignments, jobId)) return false;
+    return Object.entries(jobDefinitions[jobId].crew).every(([id, count]) => idle[id] >= count);
+}
+
 /**
  * Calculate the current Gold Per Second based *only* on units assigned to Jobs.
  * @returns {number} - The calculated GPS value.
  */
 export function calculateCurrentGPS() {
     let currentGPS = 0;
-    // Currently only 'camp_tasks' provides GPS
     const campTaskAssignments = state.assignments.camp_tasks || {};
     for (const unitId in campTaskAssignments) {
         const count = campTaskAssignments[unitId] || 0;
@@ -70,6 +76,9 @@ export function calculateCurrentGPS() {
         if (count > 0 && definition) {
             currentGPS += count * definition.gps;
         }
+    }
+    for (const [jobId, job] of Object.entries(jobDefinitions)) {
+        if (isCompleteCrew(jobId, state.assignments[jobId])) currentGPS += job.gps;
     }
     return currentGPS;
 }

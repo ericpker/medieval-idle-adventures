@@ -149,6 +149,20 @@ for (const [problem, change] of [
     ['an invalid timestamp', save => { save.lastSaveTime = null; }],
     ['a fractional unit count', save => { save.units.thief.count = 3.5; }],
     ['a negative assignment', save => { save.assignments.camp_tasks.thief = -1; }],
+    ['an unknown job', save => { save.assignments.quarry = {}; }],
+    ['an incomplete crew', save => {
+        save.units.soldier = { count: 2 };
+        save.assignments.watchtower = { soldier: 2 };
+    }],
+    ['an extra crew member', save => {
+        save.units.soldier = { count: 3 };
+        save.units.mage = { count: 1 };
+        save.assignments.watchtower = { soldier: 3, mage: 1 };
+    }],
+    ['a crew sharing a returning adventurer', save => {
+        save.units.soldier = { count: 1 };
+        save.assignments.market_stall = { thief: 1, soldier: 1 };
+    }],
     ['a missing payout', save => { delete save.activeAdventures[0].reward; }],
     ['an invalid pending adventure', save => { save.activeAdventures[1].units = {}; }],
     ['a double-booked returning thief', save => { save.units.thief.count = 2; }],
@@ -182,6 +196,26 @@ for (const elapsed of [10_000, 1_000, 500]) {
         assert.equal(state.gold, expected);
     });
 }
+
+test('both crews earn alongside camp and a returning adventure across a v3 reload', () => {
+    seed(3, 10_000);
+    const data = JSON.parse(localStorage.getItem(state.SAVE_KEY));
+    data.units = { thief: { count: 4 }, soldier: { count: 3 }, mage: { count: 1 } };
+    data.assignments.market_stall = { thief: 1, soldier: 1 };
+    data.assignments.watchtower = { soldier: 2, mage: 1 };
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify(data));
+    assert.equal(loadGame(), true);
+    assert.equal(calculations.calculateCurrentGPS(), 38.5);
+    assert.equal(state.gold, 20 + 10 * 38.5 + 85);
+    assert.equal(state.activeAdventures.length, 1);
+    assert.equal(calculations.getIdleUnits().thief, 1);
+    saveGame();
+    assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).version, 3);
+    assert.equal(loadGame(), true);
+    assert.deepEqual(state.assignments.market_stall, data.assignments.market_stall);
+    assert.deepEqual(state.assignments.watchtower, data.assignments.watchtower);
+    assert.equal(state.gold, 20 + 10 * 38.5 + 85);
+});
 
 test('delayed and queued ticks settle camp and completed adventures exactly once', async t => {
     let tick;
@@ -231,6 +265,71 @@ function loadMixedRoster() {
     }));
     assert.equal(loadGame(), true);
 }
+
+test('staffing and releasing a crew settle only the previous rate and ignore stale actions', t => {
+    loadMixedRoster();
+    const saves = t.mock.method(globalThis, 'setTimeout', () => null);
+    const log = t.mock.method(messages, 'insertBefore');
+    const original = structuredClone(state.assignments);
+    const idle = calculations.getIdleUnits();
+    assert.equal(calculations.canStaffJob('market_stall', idle), true);
+    assert.equal(calculations.canStaffJob('watchtower', idle), true);
+    Date.now.mock.mockImplementation(() => now + 2000);
+    assert.equal(actions.staffJob('market_stall'), true);
+    assert.equal(state.gold, 10 + 2 * 3.5);
+    assert.deepEqual(state.assignments.market_stall, { thief: 1, soldier: 1 });
+    assert.equal(calculations.calculateCurrentGPS(), 9.5);
+    assert.equal(calculations.canStaffJob('market_stall'), false);
+    assert.equal(actions.staffJob('market_stall'), false);
+    assert.equal(actions.staffJob('watchtower'), false); // A third soldier is busy at camp.
+    for (const id of ['camp_tasks', 'unknown', '__proto__', 'constructor']) {
+        assert.equal(actions.staffJob(id), false);
+        assert.equal(actions.releaseJob(id), false);
+    }
+    assert.equal(saves.mock.callCount(), 1);
+    assert.equal(log.mock.callCount(), 1);
+
+    Date.now.mock.mockImplementation(() => now + 5500);
+    assert.equal(actions.releaseJob('market_stall'), true);
+    assert.equal(actions.releaseJob('market_stall'), false);
+    assert.equal(saves.mock.callCount(), 2);
+    assert.equal(log.mock.callCount(), 2);
+    assert.equal(state.gold, 10 + 2 * 3.5 + 3.5 * 9.5);
+    assert.deepEqual(state.assignments, original);
+    assert.deepEqual(calculations.getIdleUnits(), idle);
+    saveGame();
+    assert.deepEqual(Object.keys(JSON.parse(localStorage.getItem(state.SAVE_KEY)).assignments), ['camp_tasks']);
+});
+
+test('the watchtower excludes adventurers and keeps its crew through bulk camp changes', t => {
+    loadMixedRoster();
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    assert.equal(actions.staffJob('watchtower'), true);
+    assert.equal(actions.startAdventure('minor_loot_run', { mage: 1 }), false);
+    actions.assignAllToCamp();
+    assert.equal(calculations.calculateCurrentGPS(), 36.5);
+    actions.unassignAllFromCamp();
+    saveGame();
+    assert.equal(loadGame(), true);
+    assert.deepEqual(state.assignments.watchtower, { soldier: 2, mage: 1 });
+    assert.equal(calculations.calculateCurrentGPS(), 32);
+    assert.equal(actions.releaseJob('watchtower'), true);
+    assert.equal(calculations.calculateCurrentGPS(), 0);
+    assert.equal(calculations.getIdleUnits().mage, 1);
+    assert.equal(actions.startAdventure('minor_loot_run', { mage: 1 }), true);
+    assert.equal(actions.staffJob('watchtower'), false);
+    assert.equal(calculations.getIdleUnits().soldier, 3);
+});
+
+test('single camp controls cannot change one member of a staffed crew', t => {
+    loadMixedRoster();
+    const saves = t.mock.method(globalThis, 'setTimeout', () => null);
+    state.assignments.market_stall = { thief: 1, soldier: 1 };
+    actions.assignUnitToJob('thief', 'market_stall');
+    actions.unassignUnitFromJob('soldier', 'market_stall');
+    assert.deepEqual(state.assignments.market_stall, { thief: 1, soldier: 1 });
+    assert.equal(saves.mock.callCount(), 0);
+});
 
 test('bulk camp changes settle each previous rate once and leave away units alone', t => {
     loadMixedRoster();

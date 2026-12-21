@@ -1,4 +1,5 @@
 import * as state from './state.js';
+import { isCompleteCrew, jobDefinitions } from './jobs.js';
 import * as calculations from './calculations.js';
 import { addLogMessage } from './ui.js'; // Only need logging here
 import { triggerDebouncedSave } from './saveLoad.js';
@@ -41,7 +42,7 @@ function recruit(unitId, limit) {
 }
 
 /**
- * Assigns a specified amount of an idle unit type to a job.
+ * Assigns idle units of one type to camp tasks.
  * @param {string} unitId - The ID of the unit type.
  * @param {string} jobId - The ID of the job.
  * @param {number} [amount=1] - The number of units to assign.
@@ -49,7 +50,7 @@ function recruit(unitId, limit) {
 export function assignUnitToJob(unitId, jobId, amount = 1) {
     const idleUnits = calculations.getIdleUnits();
     const definition = state.unitDefinitions[unitId];
-    if (!definition || !state.assignments[jobId]) {
+    if (jobId !== 'camp_tasks' || !Object.hasOwn(state.unitDefinitions, unitId)) {
         addLogMessage(`Error: Invalid unit or job type for assignment.`);
         return;
     }
@@ -67,14 +68,14 @@ export function assignUnitToJob(unitId, jobId, amount = 1) {
 }
 
 /**
- * Unassigns a specified amount of a unit type from a job, making them idle.
+ * Returns units of one type from camp tasks to the idle roster.
  * @param {string} unitId - The ID of the unit type.
  * @param {string} jobId - The ID of the job.
  * @param {number} [amount=1] - The number of units to unassign.
  */
 export function unassignUnitFromJob(unitId, jobId, amount = 1) {
     const definition = state.unitDefinitions[unitId];
-     if (!definition || !state.assignments[jobId]) {
+    if (jobId !== 'camp_tasks' || !Object.hasOwn(state.unitDefinitions, unitId)) {
         addLogMessage(`Error: Invalid unit or job type for unassignment.`);
         return;
     }
@@ -90,6 +91,25 @@ export function unassignUnitFromJob(unitId, jobId, amount = 1) {
     } else {
         addLogMessage(`Cannot unassign ${amount} ${definition.name}(s): only ${currentlyAssigned} assigned to ${jobId.replace('_', ' ')}.`);
     }
+}
+
+export function staffJob(jobId) {
+    if (!calculations.canStaffJob(jobId)) return false;
+    const job = jobDefinitions[jobId];
+    calculations.settleCampIncome();
+    state.assignments[jobId] = { ...job.crew };
+    addLogMessage(`Staffed the ${job.name}.`);
+    triggerDebouncedSave();
+    return true;
+}
+
+export function releaseJob(jobId) {
+    if (typeof jobId !== 'string' || !isCompleteCrew(jobId, state.assignments[jobId])) return false;
+    calculations.settleCampIncome();
+    delete state.assignments[jobId];
+    addLogMessage(`Released the ${jobDefinitions[jobId].name} crew.`);
+    triggerDebouncedSave();
+    return true;
 }
 
 export function assignAllToCamp() {

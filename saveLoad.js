@@ -1,4 +1,5 @@
 import * as state from './state.js';
+import { isCompleteCrew } from './jobs.js';
 import { addLogMessage, updateResourceDisplay, updateUI } from './ui.js';
 import { calculateCurrentGPS, calculateNextCost, resetIncomeClock, settleCampIncome } from './calculations.js';
 
@@ -72,9 +73,8 @@ function parseSave(raw) {
     }
 
     const { camp_tasks: camp = {} } = assignments;
-    if (!isRecord(camp) || Object.keys(assignments).some(job => job !== 'camp_tasks') ||
-        Object.keys(units).some(id => !Object.hasOwn(state.unitDefinitions, id))) {
-        throw new Error("Unknown job or unit.");
+    if (!isRecord(camp) || Object.keys(units).some(id => !Object.hasOwn(state.unitDefinitions, id))) {
+        throw new Error("Invalid camp or unknown unit.");
     }
     const remaining = {};
     for (const id of Object.keys(state.unitDefinitions)) {
@@ -100,6 +100,11 @@ function parseSave(raw) {
         }
     }
     reserve(camp);
+    for (const [jobId, crew] of Object.entries(assignments)) {
+        if (jobId === 'camp_tasks') continue;
+        if (!isCompleteCrew(jobId, crew)) throw new Error("Unknown job or invalid crew.");
+        reserve(crew);
+    }
     for (const adventure of activeAdventures) {
         if (!isRecord(adventure) || typeof adventure.type !== 'string' ||
             !Object.hasOwn(state.adventureDefinitions, adventure.type) ||
@@ -111,7 +116,8 @@ function parseSave(raw) {
         }
         reserve(adventure.units);
     }
-    return { version, gold, lastSaveTime, units, assignments: { camp_tasks: camp }, activeAdventures };
+    assignments.camp_tasks = camp;
+    return { version, gold, lastSaveTime, units, assignments, activeAdventures };
 }
 
 /**
