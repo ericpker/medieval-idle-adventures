@@ -253,6 +253,8 @@ test('assignment changes pay only for time spent at camp', async t => {
     assert.equal(state.gold, 12);
 });
 
+const noSpecialists = { ranger: 0, healer: 0, knight: 0 };
+
 function loadMixedRoster() {
     localStorage.setItem(state.SAVE_KEY, JSON.stringify({
         version: 3, gold: 10, lastSaveTime: now,
@@ -336,18 +338,18 @@ test('bulk camp changes settle each previous rate once and leave away units alon
     const saves = t.mock.method(globalThis, 'setTimeout', () => null);
     const log = t.mock.method(messages, 'insertBefore');
     const away = structuredClone(state.activeAdventures);
-    assert.deepEqual(calculations.getIdleUnits(), { thief: 2, soldier: 2, mage: 1 });
+    assert.deepEqual(calculations.getIdleUnits(), { thief: 2, soldier: 2, mage: 1, ...noSpecialists });
     Date.now.mock.mockImplementation(() => now + 2000);
     actions.assignAllToCamp();
     assert.equal(state.gold, 10 + 2 * 3.5);
-    assert.deepEqual(state.assignments.camp_tasks, { thief: 3, soldier: 3, mage: 1 });
+    assert.deepEqual(state.assignments.camp_tasks, { thief: 3, soldier: 3, mage: 1, ...noSpecialists });
     assert.equal(calculations.calculateCurrentGPS(), 25.5);
     actions.assignAllToCamp();
     assert.equal(log.mock.callCount(), 1);
     assert.equal(saves.mock.callCount(), 1);
     saveGame();
     assert.equal(loadGame(), true);
-    assert.deepEqual(calculations.getIdleUnits(), { thief: 0, soldier: 0, mage: 0 });
+    assert.deepEqual(calculations.getIdleUnits(), { thief: 0, soldier: 0, mage: 0, ...noSpecialists });
 
     Date.now.mock.mockImplementation(() => now + 6000);
     log.mock.resetCalls();
@@ -362,7 +364,7 @@ test('bulk camp changes settle each previous rate once and leave away units alon
     assert.equal(loadGame(), true);
     assert.equal(state.gold, 119);
     assert.deepEqual(state.activeAdventures, away);
-    assert.deepEqual(calculations.getIdleUnits(), { thief: 3, soldier: 3, mage: 1 });
+    assert.deepEqual(calculations.getIdleUnits(), { thief: 3, soldier: 3, mage: 1, ...noSpecialists });
 });
 
 test('sending all idle units preserves camp and other adventures and cannot double-book', t => {
@@ -374,12 +376,12 @@ test('sending all idle units preserves camp and other adventures and cannot doub
     assert.equal(saves.mock.callCount(), 1);
     saveGame();
     assert.equal(loadGame(), true);
-    assert.deepEqual(state.assignments.camp_tasks, { thief: 1, soldier: 1, mage: 0 });
+    assert.deepEqual(state.assignments.camp_tasks, { thief: 1, soldier: 1, mage: 0, ...noSpecialists });
     assert.equal(state.activeAdventures.length, 2);
     assert.deepEqual(state.activeAdventures[0], away);
     assert.deepEqual(state.activeAdventures[1].units, { thief: 2, soldier: 2, mage: 1 });
     assert.equal(state.activeAdventures[1].reward, 410);
-    assert.deepEqual(calculations.getIdleUnits(), { thief: 0, soldier: 0, mage: 0 });
+    assert.deepEqual(calculations.getIdleUnits(), { thief: 0, soldier: 0, mage: 0, ...noSpecialists });
 });
 
 test('camp income enables recruitment at the current price without another action', async t => {
