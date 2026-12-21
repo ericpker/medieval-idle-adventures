@@ -40,15 +40,12 @@ function moreOptions(id, label) {
     const details = document.createElement('details');
     details.id = id;
     details.open = document.getElementById(id)?.open ?? false;
-    details.innerHTML = `<summary>${label}</summary>`;
+    details.innerHTML = `<summary id="${id}-summary">${label}</summary>`;
     return details;
 }
 
 /** Updates the list of recruitable units showing counts, cost, etc. */
 export function updateUnitList() {
-    const wasFocusedElement = document.activeElement;
-    const focusId = wasFocusedElement?.id;
-
     const more = moreOptions('more-recruits', 'More recruits · Ranger, Healer and Knight');
     unitListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
@@ -80,15 +77,10 @@ export function updateUnitList() {
     unitListEl.appendChild(more);
     updateRecruitButtons();
 
-    if (focusId && document.getElementById(focusId)) {
-        document.getElementById(focusId)?.focus();
-    }
 }
 
 /** Updates the display for job assignments (e.g., Camp Tasks). */
 export function updateJobList() {
-    const focusId = document.activeElement?.dataset.jobId && document.activeElement.id;
-
     jobListEl.innerHTML = '';
     const idleUnits = calculations.getIdleUnits();
 
@@ -148,7 +140,6 @@ export function updateJobList() {
         jobListEl.appendChild(row);
     }
 
-    if (focusId) document.getElementById(focusId)?.focus();
 }
 
 function totalUnits(units) {
@@ -179,12 +170,6 @@ export function updateSelection(card) {
 
 /** Updates the list of available adventures and unit selection inputs. Recreates inputs. */
 export function updateAvailableAdventures() {
-    const wasFocusedElement = document.activeElement;
-    const focusData = {
-        advType: wasFocusedElement?.closest('.adventure-details')?.dataset.adventureTypeId,
-        unitId: wasFocusedElement?.dataset.unitId,
-        isInput: wasFocusedElement?.tagName === 'INPUT'
-    };
     const inputValues = {};
     // Preserve all entered values across redraws, including unfocused inputs.
     document.querySelectorAll('#available-adventures .adventure-unit-select input[type="number"]').forEach(input => {
@@ -214,7 +199,7 @@ export function updateAvailableAdventures() {
                 <span>All idle · ${idleTotal ? advDef.calculateReward(idleUnits).toLocaleString() : 0} gold</span>
             </div>
             <div class="adventure-actions" role="group" aria-label="${advDef.name}">
-                <button class="start-adventure-button" data-adventure-type-id="${advTypeId}"
+                <button class="start-adventure-button" id="start-${advTypeId}-button" data-adventure-type-id="${advTypeId}"
                     ${idleTotal ? '' : 'disabled'}>Start Adventure</button>
                 <button class="send-all-button" id="send-all-${advTypeId}-button" data-action="send-all"
                     ${idleTotal ? '' : 'disabled'}>Send all idle (${idleTotal})</button>
@@ -253,16 +238,6 @@ export function updateAvailableAdventures() {
         (advDef.advanced ? more : availableAdventuresEl).appendChild(adventureEl);
     }
     availableAdventuresEl.appendChild(more);
-
-    if (focusData.isInput && focusData.advType && focusData.unitId) {
-        const inputId = `adventure-${focusData.advType}-${focusData.unitId}-input`;
-        const focusedInput = document.getElementById(inputId);
-        focusedInput?.focus();
-        // Attempt to restore cursor position (simple approach)
-        if (focusedInput) {
-            try { focusedInput.selectionStart = focusedInput.selectionEnd = focusedInput.value.length; } catch { /* Number inputs may reject selection. */ }
-        }
-    }
 }
 
 /** Updates the display of currently active adventures, including progress bars. Safe to call frequently. */
@@ -315,9 +290,19 @@ export function addLogMessage(message) {
 
 /** Main UI Update Function - Call this when major state changes occur. */
 export function updateUI() {
+    const focused = document.activeElement;
     updateResourceDisplay();
     updateUnitList();
     updateJobList();
     updateAvailableAdventures(); // Recreates available adventure inputs
     updateActiveAdventures(); // Recreates active adventure list
+
+    // A returning party redraws unrelated controls, including the one in use.
+    if (focused?.id && focused !== document.activeElement) {
+        const { jobId } = focused.dataset;
+        const id = Object.hasOwn(jobDefinitions, jobId)
+            ? `${state.assignments[jobId] ? 'release' : 'staff'}-${jobId}`
+            : focused.id;
+        document.getElementById(id)?.focus({ preventScroll: true });
+    }
 }

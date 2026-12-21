@@ -253,7 +253,8 @@ async function checkExpansion(page, start, savedGame) {
     await page.click('#recruit-soldier-button');
     await page.click('#recruit-soldier-button');
     await page.click('#recruit-mage-button');
-    await page.click('#staff-market_stall');
+    await page.press('#staff-market_stall', 'Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'release-market_stall');
     await page.click('#staff-watchtower');
     await page.click('#assign-all-camp-button');
     assert.equal(await page.textContent('#gps-count'), '40.0');
@@ -273,15 +274,20 @@ async function checkExpansion(page, start, savedGame) {
     assert.equal(await page.isDisabled('#send-all-royal_escort-button'), true);
     assert.equal(await page.locator('.active-adventure-display').count(), 3);
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+    await page.focus('#more-adventures-summary');
     await advance(42_577);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'more-adventures-summary');
     assert.equal(await page.locator('.active-adventure-display').count(), 2);
+    await page.focus('#max-royal_escort-ranger');
     await advance(45_877);
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'max-royal_escort-ranger');
     await advance(45_877);
     await page.click('#save-button');
     const saved = JSON.parse(await savedGame());
     assert.equal(saved.gold, 95 + 40 * 3600 + 24_750 + 297_000 + 4_860_000);
     assert.deepEqual(saved.activeAdventures, []);
-    await page.click('#release-market_stall');
+    await page.press('#release-market_stall', 'Enter');
+    assert.equal(await page.evaluate(() => document.activeElement.id), 'staff-market_stall');
     await page.click('#release-watchtower');
     assert.equal(await page.textContent('#gps-count'), '2.0');
 }
