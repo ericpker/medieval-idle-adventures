@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import * as state from '../state.js';
+import * as calculations from '../calculations.js';
 
 // Render into throwaway elements and capture the real game loop without a browser.
 let init;
@@ -10,12 +11,15 @@ const element = () => ({
     insertBefore() {}, appendChild() {}, addEventListener() {}, querySelector: element,
 });
 const balance = element();
+const messages = element();
+const displays = { 'gold-count': balance, 'log-messages': messages };
 globalThis.document = {
     addEventListener: (_, callback) => { init = callback; },
-    getElementById: id => id === 'gold-count' ? balance : element(), createElement: element, querySelector: element,
+    getElementById: id => displays[id] ?? element(), createElement: element, querySelector: element,
     querySelectorAll: () => [],
 };
 const { loadGame, saveGame, resetGame, triggerDebouncedSave } = await import('../saveLoad.js');
+const actions = await import('../actions.js');
 const now = 1_000_000;
 
 beforeEach(t => {
@@ -67,6 +71,76 @@ test('unversioned saves retain fractional gold and higher saved recruitment cost
     assert.equal(state.units.thief.cost, 17);
     saveGame();
     assert.equal(JSON.parse(localStorage.getItem(state.SAVE_KEY)).version, 3);
+});
+
+for (const [id, prices] of [
+    ['thief', [10, 12, 14, 16, 18]],
+    ['soldier', [50, 58, 67, 77, 88]],
+    ['mage', [250, 288, 331, 381, 438]],
+]) {
+    test(`buy all for ${id} matches four individual purchases at the exact price`, t => {
+        const saves = t.mock.method(globalThis, 'setTimeout', () => null);
+        const log = t.mock.method(messages, 'insertBefore');
+        loadGame();
+        const total = prices.slice(0, 4).reduce((a, b) => a + b);
+        state.setGold(total - 0.25);
+        assert.equal(calculations.recruitmentQuote(id).count, 3);
+        state.setGold(total);
+        const { count, cost } = calculations.recruitmentQuote(id);
+        assert.equal(count, 4);
+        assert.equal(cost, total);
+        assert.equal(state.gold, total);
+        assert.deepEqual(state.units[id], { count: 0, cost: prices[0] });
+
+        actions.recruitAll(id);
+        assert.equal(state.gold, 0);
+        assert.deepEqual(state.units[id], { count: 4, cost: prices[4] });
+        assert.equal(log.mock.callCount(), 1);
+        actions.recruitAll(id);
+        assert.equal(saves.mock.callCount(), 1);
+        assert.equal(calculations.recruitmentQuote(id).count, 0);
+        const afterBulk = structuredClone(state.units);
+
+        loadGame();
+        state.setGold(total);
+        for (const price of prices.slice(0, 4)) {
+            assert.equal(state.units[id].cost, price);
+            actions.recruitUnit(id);
+        }
+        assert.equal(state.gold, 0);
+        assert.deepEqual(state.units, afterBulk);
+    });
+}
+
+test('buy all starts at the saved price and preserves fractional gold across reload', t => {
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify({
+        gold: 47.25, units: { thief: { count: 1, cost: 17 } },
+    }));
+    assert.equal(loadGame(), true);
+    assert.equal(calculations.recruitmentQuote('thief', 1).cost, 17);
+    assert.equal(calculations.recruitmentQuote('thief').cost, 17 + 14 + 16);
+    actions.recruitAll('thief');
+    saveGame();
+    assert.equal(loadGame(), true);
+    assert.equal(state.gold, 0.25);
+    assert.deepEqual(state.units.thief, { count: 4, cost: 18 });
+});
+
+test('recruitment stops before the next price would invalidate the save', t => {
+    const saves = t.mock.method(globalThis, 'setTimeout', () => null);
+    localStorage.setItem(state.SAVE_KEY, JSON.stringify({
+        gold: Number.MAX_VALUE, units: { thief: { count: 5062 } },
+    }));
+    assert.equal(loadGame(), true);
+    actions.recruitUnit('thief');
+    assert.equal(state.units.thief.count, 5062);
+    assert.equal(calculations.recruitmentQuote('thief').count, 0);
+    actions.recruitAll('thief');
+    assert.equal(saves.mock.callCount(), 0);
+    saveGame();
+    assert.equal(loadGame(), true);
+    assert.equal(state.gold, Number.MAX_VALUE);
 });
 
 for (const [problem, change] of [

@@ -5,33 +5,39 @@ import { triggerDebouncedSave } from './saveLoad.js';
 
 // --- Player Actions ---
 
-/**
- * Attempts to recruit a unit of the specified type.
- * @param {string} unitId - The ID of the unit to recruit.
- */
 export function recruitUnit(unitId) {
-    const definition = state.unitDefinitions[unitId];
-    if (!definition) {
+    recruit(unitId, 1);
+}
+
+export function recruitAll(unitId) {
+    recruit(unitId, Infinity);
+}
+
+function recruit(unitId, limit) {
+    if (!Object.hasOwn(state.unitDefinitions, unitId)) {
         addLogMessage(`Error: Unknown unit type "${unitId}".`);
         return;
     }
 
-    if (!state.units[unitId]) {
-        state.units[unitId] = { count: 0, cost: definition.baseCost };
+    const { name } = state.unitDefinitions[unitId];
+    const { count, cost, nextCost, remainingGold } = calculations.recruitmentQuote(unitId, limit);
+    if (!count) {
+        if (state.gold < nextCost) {
+            addLogMessage(`Not enough gold for a ${name}. Need ${nextCost.toLocaleString()}, have ${Math.floor(state.gold).toLocaleString()}.`);
+        } else {
+            addLogMessage(`${name} recruitment limit reached.`);
+        }
+        return;
     }
-    const unitState = state.units[unitId];
 
-    if (state.gold >= unitState.cost) {
-        const costPaid = unitState.cost;
-        state.setGold(state.gold - costPaid);
-        unitState.count++;
-        unitState.cost = calculations.calculateNextCost(unitId);
+    const unit = state.units[unitId] ??= { count: 0 };
+    state.setGold(remainingGold);
+    unit.count += count;
+    unit.cost = nextCost;
 
-        addLogMessage(`Recruited a ${definition.name} for ${costPaid.toLocaleString()} gold!`);
-        triggerDebouncedSave();
-    } else {
-        addLogMessage(`Not enough gold for a ${definition.name}. Need ${unitState.cost.toLocaleString()}, have ${Math.floor(state.gold).toLocaleString()}.`);
-    }
+    const recruits = count === 1 ? `a ${name}` : `${count.toLocaleString()} × ${name}`;
+    addLogMessage(`Recruited ${recruits} for ${cost.toLocaleString()} gold!`);
+    triggerDebouncedSave();
 }
 
 /**

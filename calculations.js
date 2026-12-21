@@ -15,6 +15,26 @@ export function calculateNextCost(unitId, count = state.units[unitId]?.count ?? 
     return Math.ceil(definition.baseCost * Math.pow(1.15, Math.max(0, count)));
 }
 
+// Start at the saved price, then charge each rounded price just like repeated clicks.
+export function recruitmentQuote(unitId, limit = Infinity) {
+    const unit = state.units[unitId];
+    const owned = unit?.count ?? 0;
+    let nextCost = unit?.cost ?? calculateNextCost(unitId);
+    let remainingGold = state.gold;
+    let count = 0;
+    let cost = 0;
+
+    while (count + 1 <= limit && nextCost > 0 && remainingGold >= nextCost) {
+        const followingCost = calculateNextCost(unitId, owned + count + 1);
+        if (!Number.isFinite(followingCost)) break; // A save must have a finite next price.
+        remainingGold -= nextCost;
+        cost += nextCost;
+        count++;
+        nextCost = followingCost;
+    }
+    return { count, cost, nextCost, remainingGold };
+}
+
 /**
  * Calculate units that are not assigned to Jobs or Adventures.
  * @returns {Object.<string, number>} - An object mapping unitId to idle count.
