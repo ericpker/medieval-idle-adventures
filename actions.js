@@ -92,6 +92,30 @@ export function unassignUnitFromJob(unitId, jobId, amount = 1) {
     }
 }
 
+export function assignAllToCamp() {
+    setAllAtCamp(true);
+}
+
+export function unassignAllFromCamp() {
+    setAllAtCamp(false);
+}
+
+function setAllAtCamp(assign) {
+    const camp = state.assignments.camp_tasks;
+    const moving = assign ? calculations.getIdleUnits() : camp;
+    const total = Object.values(moving).reduce((sum, count) => sum + count, 0);
+    if (!total) return;
+
+    calculations.settleCampIncome();
+    for (const [unitId, count] of Object.entries(moving)) {
+        camp[unitId] = assign ? (camp[unitId] ?? 0) + count : 0;
+    }
+
+    const units = `${total.toLocaleString()} ${total === 1 ? 'unit' : 'units'}`;
+    addLogMessage(assign ? `Assigned ${units} to camp tasks.` : `Unassigned ${units} from camp tasks.`);
+    triggerDebouncedSave();
+}
+
 /**
  * Starts a new adventure with the specified units.
  * @param {string} adventureTypeId - The ID of the adventure definition.
