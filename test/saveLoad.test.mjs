@@ -62,6 +62,23 @@ test('legacy saves restore units and gold without offline rewards', () => {
     assert.equal(state.activeAdventures.length, 2);
 });
 
+test('older builds can still read a new save before the player uses extra content', t => {
+    t.mock.method(globalThis, 'setTimeout', () => null);
+    seed(3, 0);
+    assert.equal(loadGame(), true);
+    saveGame();
+    const original = JSON.parse(localStorage.getItem(state.SAVE_KEY));
+    assert.deepEqual(Object.keys(original.units), ['thief', 'soldier', 'mage']);
+    assert.deepEqual(original.assignments.camp_tasks, { thief: 1, soldier: 0, mage: 0 });
+    state.setGold(1000);
+    actions.recruitUnit('ranger');
+    actions.assignUnitToJob('ranger', 'camp_tasks');
+    saveGame();
+    assert.equal(loadGame(), true);
+    assert.equal(state.units.ranger.count, 1);
+    assert.equal(state.assignments.camp_tasks.ranger, 1);
+});
+
 test('unversioned saves retain fractional gold and higher saved recruitment costs', () => {
     localStorage.setItem(state.SAVE_KEY, JSON.stringify({
         gold: 12.5, units: { thief: { count: 1, cost: 17 } },

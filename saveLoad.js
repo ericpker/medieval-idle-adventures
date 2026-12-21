@@ -34,11 +34,20 @@ export function saveGame(isManual = false) {
         if (isManual) addLogMessage(storageWarning);
         return;
     }
+    // Older v3 clients reject unknown IDs, even if the player never hired them.
+    const units = { ...state.units };
+    const camp = { ...state.assignments.camp_tasks };
+    for (const [id, definition] of Object.entries(state.unitDefinitions)) {
+        if (definition.advanced && !units[id]?.count) {
+            delete units[id];
+            delete camp[id];
+        }
+    }
     const saveData = {
         version: SAVE_VERSION,
         gold: state.gold,
-        units: state.units,
-        assignments: state.assignments,
+        units,
+        assignments: { ...state.assignments, camp_tasks: camp },
         activeAdventures: state.activeAdventures,
         lastSaveTime
     };
