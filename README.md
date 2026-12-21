@@ -66,9 +66,16 @@ node test/browser.mjs
 
 ### Full storage and background checks
 
-Use **Actions → Medieval Idle Adventures checks → Run workflow** for the slower checks. Alternatively, run `node test/browser.mjs --stability` on a desktop with Chrome or `xvfb-run -a node test/browser.mjs --stability` on Linux with Xvfb. Keep the test window undisturbed for about two minutes.
+Choose **Actions → Medieval Idle Adventures checks → Run workflow** on `main`. To include the same checks in an existing push to `main`, put `[stability]` in the tip commit message. Ordinary pushes and pull requests keep the faster Playwright suite. Automatic runs still skip Markdown-only changes.
 
-The check creates a separate temporary [Chrome profile](https://playwright.dev/docs/api/class-browsertype#browser-type-launch-persistent-context). It changes the site storage preference only there and verifies a real access denial before testing recovery. It then leaves another tab in front for over a minute with normal browser timer throttling enabled. It checks the saved timestamps, one camp worker, exactly one 85 gold reward and another reload. A browser that ignores the setting or never hides the tab fails the check. Ordinary pushes and pull requests keep the faster controlled-clock suite.
+For a local run, install the standard dependencies above first. Then run the following commands on a desktop with Chrome. On Linux with Xvfb, prefix the second command with `xvfb-run -a`. Leave the test window undisturbed for about two minutes.
+
+```sh
+npm install --prefix test --no-save --package-lock=false --ignore-scripts puppeteer-core@26.3.0
+node test/browser.mjs --stability
+```
+
+The extended check uses [Puppeteer](https://pptr.dev/api/puppeteer.page.emulatefocusedpage) with focus emulation off so Chrome can hide the game when another tab takes focus. It uses a disposable profile, blocks site storage, verifies denial, then restores access to the original save. It leaves a second tab in front for over a minute with normal timer throttling enabled. It checks saved timestamps, camp income, exactly one 85 gold reward and another reload. A browser that ignores the storage setting or never hides the game fails the check.
 
 ## Stability first
 

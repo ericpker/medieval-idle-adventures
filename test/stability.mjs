@@ -1,5 +1,5 @@
 /* global document, localStorage, navigator */
-// Slower manual workflow. Use actual Chrome storage policy and wall time.
+// Slower opt-in checks. Use actual Chrome storage policy and wall time.
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -36,10 +36,13 @@ export function checkEarnings(start, end, loot) {
 }
 
 async function runProfile(directory, url, scenario) {
-    const { chromium } = await import('playwright');
-    const context = await chromium.launchPersistentContext(directory, {
+    // Playwright keeps background Chrome tabs visible through focus emulation.
+    // Use Chrome's real tab focus for this check, with the sandbox left on.
+    const { launch } = await import('puppeteer-core');
+    const browser = await launch({
         channel: 'chrome',
-        chromiumSandbox: true,
+        userDataDir: directory,
+        pipe: true,
         headless: false,
         ignoreDefaultArgs: [
             '--disable-background-timer-throttling',
@@ -48,19 +51,21 @@ async function runProfile(directory, url, scenario) {
         ],
     });
     try {
-        const page = context.pages()[0] ?? await context.newPage();
+        const page = (await browser.pages())[0] ?? await browser.newPage();
+        await page.emulateFocusedPage(false);
         const errors = [];
         page.on('pageerror', error => errors.push(error.message));
-        await context.route('**/*', route =>
-            new URL(route.request().url()).origin === new URL(url).origin
-                ? route.continue() : route.abort());
+        const origin = new URL(url).origin;
+        await page.setRequestInterception(true);
+        page.on('request', request =>
+            new URL(request.url()).origin === origin ? request.continue() : request.abort());
         await page.goto(url);
         await page.waitForSelector('#recruit-thief-button');
         const result = await scenario(page);
         assert.deepEqual(errors, []);
         return result;
     } finally {
-        await context.close();
+        await browser.close();
     }
 }
 
@@ -85,9 +90,9 @@ async function temporaryPlay(page) {
         }
     }, saveKey);
     assert.ok(denied, 'Chrome did not block site storage');
-    assert.match(await page.textContent('#log-messages'), /Saving is disabled/);
+    assert.match(await page.$eval('#log-messages', el => el.textContent), /Saving is disabled/);
     await page.click('#recruit-thief-button');
-    assert.equal(await page.textContent('#gold-count'), '0');
+    assert.equal(await page.$eval('#gold-count', el => el.textContent), '0');
     await page.click('#save-button');
     await delay(11_000); // Allow the normal periodic save as well.
     await page.goto('about:blank');
@@ -95,22 +100,23 @@ async function temporaryPlay(page) {
 
 async function backgroundAdventure(page) {
     // Let the game earn the second thief. No mocked clocks or fixture writes.
-    await page.locator('#recruit-thief-button').click({ timeout: 45_000 });
-    await page.fill('#adventure-minor_loot_run-thief-input', '1');
+    await page.waitForSelector('#recruit-thief-button:enabled', { timeout: 45_000 });
+    await page.click('#recruit-thief-button');
+    await page.locator('#adventure-minor_loot_run-thief-input').fill('1');
     await page.click('button[data-adventure-type-id="minor_loot_run"]');
     const start = await save(page);
     assert.equal(start.activeAdventures.length, 1);
     assert.equal(start.activeAdventures[0].reward, 85);
     assert.equal(start.units.thief.count, 2);
     assert.equal(await page.evaluate(() => document.hidden), false);
-    const foreground = await page.context().newPage();
+    const foreground = await page.browserContext().newPage();
     await foreground.bringToFront();
-    await page.waitForFunction(() => document.hidden, null, { polling: 100, timeout: 5000 });
+    await page.waitForFunction(() => document.hidden, { polling: 100, timeout: 5000 });
     await delay(62_000);
     assert.equal(await page.evaluate(() => document.hidden), true);
     await page.bringToFront();
     await page.waitForFunction(() => !document.hidden);
-    await page.locator('.active-adventure-display').waitFor({ state: 'detached' });
+    await page.waitForFunction(() => !document.querySelector('.active-adventure-display'));
     const returned = await save(page);
     checkEarnings(start, returned, 85);
     await page.reload();
@@ -136,7 +142,7 @@ export async function checkStability(url) {
         await runProfile(directory, url, temporaryPlay);
         await blockStorage(directory, false);
         await runProfile(directory, url, async page => {
-            assert.equal(await page.textContent('#gps-count'), '0.5');
+            assert.equal(await page.$eval('#gps-count', el => el.textContent), '0.5');
             checkEarnings(initial, await save(page), 0);
             console.log('PASS blocked site storage, temporary play and intact original save');
             await backgroundAdventure(page);

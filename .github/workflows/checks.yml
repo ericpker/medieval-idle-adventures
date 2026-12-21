@@ -32,8 +32,11 @@ jobs:
           node test/roads.test.mjs
           node test/saveLoad.test.mjs
       - name: Check in the runner's sandboxed Chrome
+        env:
+          CHECK_STABILITY: ${{ github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[stability]')) }}
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+          if [[ "$CHECK_STABILITY" == true ]]; then
+            npm install --prefix test --no-save --package-lock=false --ignore-scripts puppeteer-core@26.3.0
             xvfb-run -a node test/browser.mjs --stability
           else
             node test/browser.mjs
