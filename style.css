@@ -218,6 +218,23 @@ h4 {
      font-family: inherit;
 }
 
+.max-unit-button {
+    min-width: 4.5em;
+    min-height: 40px;
+    margin-left: 6px;
+    cursor: pointer;
+}
+
+.reward-preview {
+    display: flex;
+    gap: 4px 20px;
+    flex-wrap: wrap;
+    margin-top: 10px;
+    font-size: 0.95em;
+    color: #6b3e2e;
+    font-variant-numeric: tabular-nums;
+}
+
 .adventure-actions {
     margin-top: 10px;
 }

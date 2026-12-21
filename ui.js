@@ -123,6 +123,28 @@ function totalUnits(units) {
     return Object.values(units).reduce((sum, count) => sum + count, 0);
 }
 
+// Use the same bounded selection for the visible quote and the actual departure.
+export function selectedUnits(inputs) {
+    const selected = {};
+    for (const input of inputs) {
+        const count = Math.min(Math.floor(Number(input.value)), Number(input.getAttribute('max')));
+        if (count > 0) selected[input.dataset.unitId] = count;
+    }
+    return selected;
+}
+
+export function updateSelection(card) {
+    const adventure = state.adventureDefinitions[card.dataset.adventureTypeId];
+    const inputs = card.querySelectorAll('.adventure-unit-select input[type="number"]');
+    const selected = selectedUnits(inputs);
+    const reward = totalUnits(selected) ? adventure.calculateReward(selected) : 0;
+    card.querySelector('.selected-reward').textContent = `Selected · ${reward.toLocaleString()} gold`;
+    for (const input of inputs) {
+        const button = input.parentElement.querySelector('.max-unit-button');
+        button.textContent = input.max !== '0' && input.value === input.max ? 'Clear' : 'Max';
+    }
+}
+
 /** Updates the list of available adventures and unit selection inputs. Recreates inputs. */
 export function updateAvailableAdventures() {
     const wasFocusedElement = document.activeElement;
@@ -154,6 +176,10 @@ export function updateAvailableAdventures() {
             <div class="adventure-unit-select">
                <p><strong>Select Units to Send (Max Idle):</strong></p>
             </div>
+            <div class="reward-preview">
+                <span class="selected-reward" id="selected-${advTypeId}" aria-live="polite"></span>
+                <span>All idle · ${idleTotal ? advDef.calculateReward(idleUnits).toLocaleString() : 0} gold</span>
+            </div>
             <div class="adventure-actions" role="group" aria-label="${advDef.name}">
                 <button class="start-adventure-button" data-adventure-type-id="${advTypeId}"
                     ${idleTotal ? '' : 'disabled'}>Start Adventure</button>
@@ -178,8 +204,10 @@ export function updateAvailableAdventures() {
 
                 const unitInputEl = document.createElement('div');
                 unitInputEl.innerHTML = `
-                    <label for="${inputId}">${definition.name} (Idle: ${idleCount})</label>
-                    <input type="number" id="${inputId}" min="0" max="${idleCount}" value="${valueToSet}" data-unit-id="${unitId}" />
+                    <label id="${inputId}-label" for="${inputId}">${definition.name} (Idle: ${idleCount})</label>
+                    <input type="number" inputmode="numeric" id="${inputId}" min="0" max="${idleCount}" value="${valueToSet}" data-unit-id="${unitId}" />
+                    <button class="max-unit-button" id="max-${advTypeId}-${unitId}" data-action="max"
+                        data-input-id="${inputId}" aria-describedby="${inputId}-label" ${idleCount ? '' : 'disabled'}>Max</button>
                 `;
                 unitSelectEl.appendChild(unitInputEl);
             }
@@ -188,6 +216,7 @@ export function updateAvailableAdventures() {
              unitSelectEl.innerHTML += `<p><i>Recruit some units first!</i></p>`;
          }
 
+        updateSelection(adventureEl);
         availableAdventuresEl.appendChild(adventureEl);
     }
 

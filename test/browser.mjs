@@ -210,7 +210,16 @@ async function check(page, url) {
     await release.click();
     assert.equal(await page.textContent('#gps-count'), '0.0');
     await page.click('#assign-camp_tasks-thief-button');
+    const max = page.locator('#max-guard_caravan-thief');
+    const preview = page.locator('#selected-guard_caravan');
+    await max.click();
+    assert.equal(await caravan.inputValue(), '2');
+    assert.equal(await preview.textContent(), 'Selected · 170 gold');
+    assert.equal(await max.textContent(), 'Clear');
+    await max.click();
+    assert.equal(await preview.textContent(), 'Selected · 0 gold');
     await caravan.fill('1');
+    assert.equal(await preview.textContent(), 'Selected · 160 gold');
     assert.equal(await send.textContent(), 'Send all idle (3)');
     await send.click();
     assert.equal(await send.isDisabled(), true);

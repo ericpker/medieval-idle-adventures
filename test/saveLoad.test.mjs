@@ -8,7 +8,7 @@ import * as calculations from '../calculations.js';
 let init;
 const element = () => ({
     dataset: {}, classList: { add() {} }, children: [],
-    insertBefore() {}, appendChild() {}, addEventListener() {}, querySelector: element,
+    insertBefore() {}, appendChild() {}, addEventListener() {}, querySelector: element, querySelectorAll: () => [],
 });
 const balance = element();
 const messages = element();
@@ -442,6 +442,31 @@ test('a send-all click uses the current idle roster and ignores a partial select
     assert.equal(input.value, '0');
     click();
     assert.equal(state.activeAdventures.length, 1);
+});
+
+test('adventure previews and dispatch agree on empty, mixed and oversized selections', async () => {
+    const { selectedUnits, updateSelection } = await import('../ui.js');
+    const preview = {};
+    const fields = ['thief', 'soldier'].map(unitId => ({
+        dataset: { unitId }, value: '0', getAttribute: () => '2', max: '2',
+        parentElement: { querySelector: () => ({}) },
+    }));
+    const card = {
+        dataset: { adventureTypeId: 'guard_caravan' },
+        querySelectorAll: () => fields, querySelector: () => preview,
+    };
+    updateSelection(card);
+    assert.equal(preview.textContent, 'Selected · 0 gold');
+    fields[0].value = '12';
+    fields[1].value = '1';
+    updateSelection(card);
+    assert.deepEqual(selectedUnits(fields), { thief: 2, soldier: 1 });
+    assert.equal(preview.textContent, 'Selected · 260 gold');
+    fields[0].value = '-5';
+    fields[1].value = '';
+    updateSelection(card);
+    assert.deepEqual(selectedUnits(fields), {});
+    assert.equal(preview.textContent, 'Selected · 0 gold');
 });
 
 test('saving between ticks refreshes the gold and recruitment controls', t => {

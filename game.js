@@ -88,8 +88,14 @@ function attachListeners() {
     else console.error("Job list not found for listener.");
 
     const availableAdventures = document.getElementById('available-adventures');
-    if (availableAdventures) availableAdventures.addEventListener('click', handleStartAdventureClick);
-    else console.error("Available adventures area not found for listener.");
+    if (availableAdventures) {
+        availableAdventures.addEventListener('input', event => {
+            if (event.target.matches('.adventure-unit-select input')) {
+                ui.updateSelection(event.target.closest('.adventure-details'));
+            }
+        });
+        availableAdventures.addEventListener('click', handleStartAdventureClick);
+    } else console.error("Available adventures area not found for listener.");
 }
 
 // --- Event Handler Functions (for delegation) ---
@@ -116,22 +122,22 @@ function handleJobAssignClick(event) {
 }
 
 function handleStartAdventureClick(event) {
+    if (event.target.dataset.action === 'max') {
+        const input = document.getElementById(event.target.dataset.inputId);
+        input.value = input.value === input.max ? '0' : input.max;
+        ui.updateSelection(event.target.closest('.adventure-details'));
+        return;
+    }
     if (!event.target.matches('.start-adventure-button, .send-all-button')) return;
     event.preventDefault();
     const card = event.target.closest('.adventure-details');
     const inputs = card.querySelectorAll('.adventure-unit-select input[type="number"]');
     const sendAll = event.target.dataset.action === 'send-all';
     const adventureId = sendAll ? card.dataset.adventureTypeId : event.target.dataset.adventureTypeId;
-    const units = sendAll ? calculations.getIdleUnits() : {};
-    if (!sendAll) {
-        for (const input of inputs) {
-            const count = Math.min(parseInt(input.value, 10), Number(input.getAttribute('max')));
-            if (count > 0) units[input.dataset.unitId] = count;
-        }
-        if (Object.keys(units).length === 0) {
-            ui.addLogMessage("Please select at least one unit to send.");
-            return;
-        }
+    const units = sendAll ? calculations.getIdleUnits() : ui.selectedUnits(inputs);
+    if (!sendAll && Object.keys(units).length === 0) {
+        ui.addLogMessage("Please select at least one unit to send.");
+        return;
     }
     if (actions.startAdventure(adventureId, units)) {
         inputs.forEach(input => { input.value = '0'; });
